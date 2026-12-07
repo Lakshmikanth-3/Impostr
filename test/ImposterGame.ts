@@ -3,7 +3,7 @@ import { time } from "@nomicfoundation/hardhat-network-helpers";
 import { FhevmType } from "@fhevm/hardhat-plugin";
 import { expect } from "chai";
 import { ethers, fhevm } from "hardhat";
-import { ImposterGame, MockYieldVault, TestUSD } from "../types";
+import { ConfidentialTestUSD, ImposterGame, MockYieldVault, TestUSD } from "../types";
 
 const STAKE = 10_000_000n; // 10 tUSD
 const RATE = 83_333_333_333_333n; // 0.5% per minute, 1e18-scaled per second
@@ -16,6 +16,7 @@ describe("ImposterGame", function () {
   let players: HardhatEthersSigner[];
   let token: TestUSD;
   let vault: MockYieldVault;
+  let cToken: ConfidentialTestUSD;
   let game: ImposterGame;
   let gameAddr: string;
 
@@ -30,9 +31,10 @@ describe("ImposterGame", function () {
     if (!fhevm.isMock) this.skip();
     token = await (await ethers.getContractFactory("TestUSD")).deploy();
     vault = await (await ethers.getContractFactory("MockYieldVault")).deploy(await token.getAddress(), RATE);
+    cToken = await (await ethers.getContractFactory("ConfidentialTestUSD")).deploy(await token.getAddress());
     game = await (
       await ethers.getContractFactory("ImposterGame")
-    ).deploy(await token.getAddress(), await vault.getAddress(), treasury.address);
+    ).deploy(await token.getAddress(), await vault.getAddress(), await cToken.getAddress(), treasury.address);
     gameAddr = await game.getAddress();
     await token.mint(await vault.getAddress(), 1_000_000_000n); // yield reserve
     for (const p of [...players, outsider]) {
@@ -51,6 +53,13 @@ describe("ImposterGame", function () {
   async function cardOf(id: bigint, p: HardhatEthersSigner): Promise<bigint> {
     const h = await game.connect(p).getMyCard(id);
     return fhevm.userDecryptEuint(FhevmType.euint8, h, gameAddr, p);
+  }
+
+  /// Decrypts a player's ctUSD balance as that player (only they are on the ACL).
+  async function cBal(p: HardhatEthersSigner): Promise<bigint> {
+    const h = await cToken.confidentialBalanceOf(p.address);
+    if (h === ethers.ZeroHash) return 0n;
+    return fhevm.userDecryptEuint(FhevmType.euint64, h, await cToken.getAddress(), p);
   }
 
   async function imposterOf(id: bigint): Promise<number> {
@@ -214,7 +223,6 @@ describe("ImposterGame", function () {
       const imp = await imposterOf(id);
       const word = await cardOf(id, players[(imp + 1) % 4]);
       await time.increase(5 * 60);
-      const before = await Promise.all(players.slice(0, 4).map((p) => token.balanceOf(p.address)));
       const tBefore = await token.balanceOf(treasury.address);
 
       await expect(playTo(id, [imp, imp, imp, (imp + 1) % 4])).to.emit(game, "Settled");
@@ -225,9 +233,8 @@ describe("ImposterGame", function () {
       expect(r.revealedImposter).to.eq(imp);
       expect(BigInt(r.revealedWord)).to.eq(word);
 
-      const gains = await Promise.all(
-        players.slice(0, 4).map(async (p, i) => (await token.balanceOf(p.address)) - before[i]),
-      );
+      const gains: bigint[] = [];
+      for (let i = 0; i < 4; i++) gains.push(await cBal(players[i]));
       const dust = (await token.balanceOf(treasury.address)) - tBefore;
       expect(gains[imp]).to.eq(STAKE);
       const crew = gains.filter((_, i) => i !== imp);
@@ -243,15 +250,25 @@ describe("ImposterGame", function () {
       const imp = await imposterOf(id);
       const wrong = (imp + 1) % 4;
       await time.increase(60);
-      const before = await Promise.all(players.slice(0, 4).map((p) => token.balanceOf(p.address)));
       await playTo(id, [wrong, wrong, wrong, wrong]);
       const r = await game.getRoom(id);
       expect(r.crewWon).to.eq(false);
       for (let i = 0; i < 4; i++) {
-        const gain = (await token.balanceOf(players[i].address)) - before[i];
+        const gain = await cBal(players[i]);
         if (i === imp) expect(gain).to.be.greaterThan(STAKE);
         else expect(gain).to.eq(STAKE);
       }
+    });
+
+    it("payouts are ERC-7984: only the owner can decrypt their ctUSD balance", async function () {
+      const id = await newRoom();
+      await playTo(id, [0, 0, 0, 0]);
+      const h = await cToken.confidentialBalanceOf(players[0].address);
+      const cAddr = await cToken.getAddress();
+      expect(await fhevm.userDecryptEuint(FhevmType.euint64, h, cAddr, players[0])).to.be.greaterThanOrEqual(STAKE);
+      await expect(fhevm.userDecryptEuint(FhevmType.euint64, h, cAddr, players[1])).to.be.rejected;
+      await expect(fhevm.userDecryptEuint(FhevmType.euint64, h, cAddr, outsider)).to.be.rejected;
+      expect(await token.balanceOf(gameAddr)).to.eq(0n);
     });
 
     it("nobody votes: imposter wins after the deadline", async function () {
@@ -286,9 +303,9 @@ describe("ImposterGame", function () {
       await expect(game.cancelRoom(id)).to.be.revertedWithCustomError(game, "TooEarly");
       await time.increase(30 * 60);
       await expect(game.connect(players[3]).joinRoom(id)).to.be.revertedWithCustomError(game, "TooLate");
-      const before = await token.balanceOf(players[0].address);
       await game.connect(outsider).cancelRoom(id);
-      expect((await token.balanceOf(players[0].address)) - before).to.be.greaterThanOrEqual(STAKE);
+      for (let i = 0; i < 3; i++) expect(await cBal(players[i])).to.be.greaterThanOrEqual(STAKE);
+      expect(await cBal(players[3])).to.eq(0n);
       expect(await vault.balanceOf(gameAddr)).to.eq(0n);
       await expect(game.cancelRoom(id)).to.be.revertedWithCustomError(game, "WrongPhase");
     });
