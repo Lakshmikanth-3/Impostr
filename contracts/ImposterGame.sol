@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {FHE, euint8, ebool, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, euint8, euint64, ebool, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
+import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
+import {IERC7984ERC20Wrapper} from "@openzeppelin/confidential-contracts/interfaces/IERC7984ERC20Wrapper.sol";
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IERC4626} from "@openzeppelin/contracts/interfaces/IERC4626.sol";
@@ -78,6 +80,8 @@ contract ImposterGame is ZamaEthereumConfig, ReentrancyGuard {
 
     IERC20 public immutable token;
     IERC4626 public immutable vault;
+    /// @notice ERC-7984 wrapper of `token`. Every player payout is sent as an encrypted transfer of it.
+    IERC7984ERC20Wrapper public immutable cToken;
     address public immutable treasury;
     uint256 public nextRoomId = 1;
 
@@ -103,11 +107,13 @@ contract ImposterGame is ZamaEthereumConfig, ReentrancyGuard {
     error TooLate();
     error BadStake();
 
-    constructor(IERC20 token_, IERC4626 vault_, address treasury_) {
+    constructor(IERC20 token_, IERC4626 vault_, IERC7984ERC20Wrapper cToken_, address treasury_) {
         token = token_;
         vault = vault_;
+        cToken = cToken_;
         treasury = treasury_;
         token_.forceApprove(address(vault_), type(uint256).max);
+        token_.forceApprove(address(cToken_), type(uint256).max);
     }
 
     // ------------------------------------------------------------------ lobby
@@ -327,9 +333,10 @@ contract ImposterGame is ZamaEthereumConfig, ReentrancyGuard {
         uint256 yieldAmt = assets - principal;
         uint256 perWinner = crewWon ? yieldAmt / 3 : yieldAmt;
         uint256 dust = yieldAmt - (crewWon ? perWinner * 3 : perWinner);
+        _wrapAll(assets - dust);
         for (uint8 i = 0; i < MAX_PLAYERS; i++) {
             bool winner = crewWon ? i != imp : i == imp;
-            token.safeTransfer(r.players[i], r.stake + (winner ? perWinner : 0));
+            _payConfidential(r.players[i], r.stake + (winner ? perWinner : 0));
         }
         if (dust > 0) token.safeTransfer(treasury, dust);
         emit Settled(roomId, imp, word, crewWon, perWinner);
@@ -337,9 +344,24 @@ contract ImposterGame is ZamaEthereumConfig, ReentrancyGuard {
 
     function _splitEvenly(Room storage r, uint256 assets, uint8 n) internal {
         uint256 each = assets / n;
-        for (uint8 i = 0; i < n; i++) token.safeTransfer(r.players[i], each);
+        _wrapAll(each * n);
+        for (uint8 i = 0; i < n; i++) _payConfidential(r.players[i], each);
         uint256 rem = assets - each * n;
         if (rem > 0) token.safeTransfer(treasury, rem);
+    }
+
+    /// @dev Wraps the whole pot in one call, so the public ERC-20 transfer shows only the pot,
+    ///      never an individual payout.
+    function _wrapAll(uint256 amount) internal {
+        cToken.wrap(address(this), amount);
+    }
+
+    /// @dev Sends `amount` of ctUSD to `to` as an encrypted ERC-7984 transfer. The recipient's
+    ///      balance stays an FHE ciphertext that only they can decrypt.
+    function _payConfidential(address to, uint256 amount) internal {
+        euint64 e = FHE.asEuint64(uint64(amount));
+        FHE.allowTransient(e, address(cToken));
+        IERC7984(address(cToken)).confidentialTransfer(to, e);
     }
 
     // ------------------------------------------------------------------ views
