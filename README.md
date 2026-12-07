@@ -2,6 +2,8 @@
 
 Find the imposter. Risk nothing. Win the yield.
 
+> **Disclaimer:** This project is not audited, endorsed or operated by Zama. Use at your own risk.
+
 A 4-player onchain social deduction game on the Zama Protocol (FHEVM). The imposter seat, the secret word, each player's card and every vote are FHE-encrypted. Stakes earn yield in an ERC-4626 vault; everyone gets their principal back and the winning side splits the yield.
 
 ## What's encrypted
