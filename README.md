@@ -15,12 +15,16 @@ A 4-player onchain social deduction game on the Zama Protocol (FHEVM). The impos
 | Each card | `euint8` | That seat's player | At reveal |
 | Vote totals | `euint8` | Contract only | At reveal (totals only) |
 | Individual votes | encrypted input | Nobody | Never |
+| Winnings (ctUSD balance) | ERC-7984 `euint64` | That player | Never |
+
+Payouts are sent as ERC-7984 confidential tokens (ctUSD). The game wraps the whole pot in one call and pays each player with an encrypted transfer, so the chain never shows an individual payout. One round's split can still be worked out from the public result, but each player's running ctUSD balance across rounds, and what they do with it afterwards, stays private.
 
 ## Contracts
 
 - `ImposterGame` – rooms, FHE dealing, encrypted voting, KMS-verified reveal, settlement
 - `MockYieldVault` – ERC-4626 vault with an **accelerated testnet rate (0.5% per minute)**
 - `TestUSD` – 6-decimal test token with a public faucet
+- `ConfidentialTestUSD` – ERC-7984 wrapper of TestUSD (OpenZeppelin Confidential Contracts); all payouts are in ctUSD
 
 ## Setup
 
