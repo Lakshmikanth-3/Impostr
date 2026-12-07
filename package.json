@@ -9,10 +9,11 @@
     "deploy:sepolia": "hardhat deploy --network sepolia"
   },
   "dependencies": {
-    "@fhevm/solidity": "^0.11.1",
     "@fhevm/mock-utils": "^0.4.2",
-    "encrypted-types": "^0.0.4",
-    "@openzeppelin/contracts": "^5.1.0"
+    "@fhevm/solidity": "^0.11.1",
+    "@openzeppelin/confidential-contracts": "^0.5.3",
+    "@openzeppelin/contracts": "^5.1.0",
+    "encrypted-types": "^0.0.4"
   },
   "devDependencies": {
     "@fhevm/hardhat-plugin": "^0.4.2",
