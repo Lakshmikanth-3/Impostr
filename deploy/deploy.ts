@@ -15,7 +15,12 @@ const func: DeployFunction = async function (hre: HardhatRuntimeEnvironment) {
     args: [token.address, RATE_PER_SECOND_WAD],
     log: true,
   });
-  await deploy("ImposterGame", { from: deployer, args: [token.address, vault.address, deployer], log: true });
+  const cToken = await deploy("ConfidentialTestUSD", { from: deployer, args: [token.address], log: true });
+  await deploy("ImposterGame", {
+    from: deployer,
+    args: [token.address, vault.address, cToken.address, deployer],
+    log: true,
+  });
 
   if (vault.newlyDeployed) {
     await execute("TestUSD", { from: deployer, log: true }, "mint", vault.address, VAULT_RESERVE);
