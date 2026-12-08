@@ -37,6 +37,12 @@ export const seatOf = (room: Room, addr?: string) =>
 
 export type TxStep = (s: "wallet" | "pending" | "done", hash?: string) => void;
 
+/** Wallet gas estimates can come in too low here (vault interest accrues between estimate and mining), so add 50%. Unused gas is not charged. */
+async function call(c: Contract, fn: string, ...args: unknown[]): Promise<ContractTransactionResponse> {
+  const m = c.getFunction(fn);
+  return m(...args, { gasLimit: ((await m.estimateGas(...args)) * 3n) / 2n });
+}
+
 async function send(p: Promise<ContractTransactionResponse>, step?: TxStep) {
   step?.("wallet");
   const tx = await p;
@@ -48,17 +54,17 @@ async function send(p: Promise<ContractTransactionResponse>, step?: TxStep) {
 
 export async function tokenBalance(addr: string): Promise<bigint> { return tokenRead().balanceOf(addr); }
 
-export async function faucet(s: JsonRpcSigner, step?: TxStep) { return send(tokenW(s).faucet(), step); }
+export async function faucet(s: JsonRpcSigner, step?: TxStep) { return send(call(tokenW(s), "faucet"), step); }
 
 export async function ensureAllowance(s: JsonRpcSigner, amount: bigint, step?: TxStep) {
   const owner = await s.getAddress();
   const cur: bigint = await tokenRead().allowance(owner, ADDR.game);
   if (cur >= amount) return;
-  await send(tokenW(s).approve(ADDR.game, amount), step);
+  await send(call(tokenW(s), "approve", ADDR.game, amount), step);
 }
 
 export async function createRoom(s: JsonRpcSigner, stake: bigint, step?: TxStep): Promise<bigint> {
-  const r = await send(gameW(s).createRoom(stake), step);
+  const r = await send(call(gameW(s), "createRoom", stake), step);
   const g = gameW(s);
   for (const log of r.logs) {
     try { const ev = g.interface.parseLog(log); if (ev?.name === "RoomCreated") return ev.args.roomId as bigint; } catch { /* other contract */ }
@@ -66,11 +72,11 @@ export async function createRoom(s: JsonRpcSigner, stake: bigint, step?: TxStep)
   throw new Error("Room created but its id was not found in the receipt.");
 }
 
-export const joinRoom = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(gameW(s).joinRoom(id), step);
-export const cancelRoom = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(gameW(s).cancelRoom(id), step);
-export const submitClue = (s: JsonRpcSigner, id: bigint, clue: string, step?: TxStep) => send(gameW(s).submitClue(id, clue), step);
-export const skipClue = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(gameW(s).skipClue(id), step);
-export const requestReveal = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(gameW(s).requestReveal(id), step);
+export const joinRoom = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(call(gameW(s), "joinRoom", id), step);
+export const cancelRoom = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(call(gameW(s), "cancelRoom", id), step);
+export const submitClue = (s: JsonRpcSigner, id: bigint, clue: string, step?: TxStep) => send(call(gameW(s), "submitClue", id, clue), step);
+export const skipClue = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(call(gameW(s), "skipClue", id), step);
+export const requestReveal = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(call(gameW(s), "requestReveal", id), step);
 
 /** Decrypts the caller's own card with a user-signed permit. Returns 255 for the imposter, else a word index. */
 export async function decryptMyCard(s: JsonRpcSigner, id: bigint): Promise<number> {
@@ -85,7 +91,7 @@ export async function decryptMyCard(s: JsonRpcSigner, id: bigint): Promise<numbe
 export async function vote(s: JsonRpcSigner, id: bigint, seat: number, step?: TxStep) {
   const addr = await s.getAddress();
   const enc = await (await getZama(addr)).encrypt({ values: [{ type: "euint8", value: BigInt(seat) }], contractAddress: ADDR.game, userAddress: addr as `0x${string}` });
-  return send(gameW(s).vote(id, enc.encryptedValues[0], enc.inputProof), step);
+  return send(call(gameW(s), "vote", id, enc.encryptedValues[0], enc.inputProof), step);
 }
 
 /** Fetches the public decryption + KMS proof and lets the contract verify it. No result is shown before this succeeds. */
@@ -93,7 +99,7 @@ export async function finalizeReveal(s: JsonRpcSigner, id: bigint, step?: TxStep
   const addr = await s.getAddress();
   const handles: string[] = [...(await gameRead().revealHandles(id))];
   const res = await (await getZama(addr)).decryption.decryptPublicValues(handles as `0x${string}`[]);
-  return send(gameW(s).finalizeReveal(id, res.abiEncodedClearValues, res.decryptionProof), step);
+  return send(call(gameW(s), "finalizeReveal", id, res.abiEncodedClearValues, res.decryptionProof), step);
 }
 
 /** Encrypted ctUSD balance handle; only the holder can decrypt it. */
