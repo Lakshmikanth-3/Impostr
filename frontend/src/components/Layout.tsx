@@ -1,0 +1,64 @@
+import { useState, type ReactNode } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import { useWallet } from "../lib/wallet";
+import { DISCLAIMER, GITHUB_URL } from "../lib/config";
+import { short } from "../lib/format";
+import { Avatar } from "./Avatar";
+import { useProfiles } from "./ui";
+
+const NAV = [["/", "Home"], ["/play", "Play"], ["/how-to-play", "How to play"], ["/leaderboard", "Leaderboard"], ["/faq", "FAQ"], ["/privacy", "Privacy"]] as const;
+
+function WalletButton() {
+  const w = useWallet();
+  const [open, setOpen] = useState(false);
+  const prof = useProfiles(w.address ? [w.address] : [])[w.address?.toLowerCase() ?? ""];
+  if (!w.address) {
+    return <button className="btn" onClick={() => w.connect().catch((e) => alert(e.message))} disabled={w.connecting}>{w.hasWallet ? (w.connecting ? "Connecting…" : "Connect wallet") : "Get a wallet"}</button>;
+  }
+  return (
+    <div style={{ position: "relative" }} className="row">
+      {w.onSepolia ? <span className="chip" style={{ background: "var(--mint)" }}>● SEPOLIA TESTNET</span>
+        : <button className="btn warn" onClick={() => w.switchToSepolia()}>Switch to Sepolia</button>}
+      <button className="chip" style={{ cursor: "pointer", font: "inherit", fontWeight: 700, padding: "3px 14px 3px 4px" }} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {prof && <span style={{ width: 32, height: 32, display: "block" }}><Avatar kind={prof.kind} size="100%" /></span>}
+        {prof?.name ?? ""} · {short(w.address)} ▾
+      </button>
+      {open && (
+        <div className="menu" onClick={() => setOpen(false)}>
+          <Link to="/profile">Player profile</Link>
+          <Link to="/play">My games</Link>
+          <Link to="/wallet">My wallet</Link>
+          <span style={{ padding: "9px 12px", fontWeight: 600 }}>Network <b style={{ color: w.onSepolia ? "#16A34A" : "#C4262C" }}>{w.onSepolia ? "Sepolia ✓" : "Wrong network"}</b></span>
+          <button onClick={w.disconnect} style={{ color: "#C4262C", borderTop: "2px dashed var(--ink)", borderRadius: 0 }}>Disconnect</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Layout({ children }: { children: ReactNode }) {
+  const demo = useLocation().pathname.startsWith("/demo");
+  return (
+    <>
+      <a href="#main" className="sr-only" style={{ position: "absolute", left: -9999 }}>Skip to content</a>
+      {demo && <div className="banner"><span>SIMULATED DEMO — NO BLOCKCHAIN TRANSACTIONS</span></div>}
+      <header className="top">
+        <div className="wrap">
+          <Link to="/" className="logo">IMPOSTER YIELD!</Link>
+          <nav className="main" aria-label="Main">
+            {NAV.map(([to, label]) => <NavLink key={to} to={to} end={to === "/"}>{label}</NavLink>)}
+          </nav>
+          <WalletButton />
+        </div>
+      </header>
+      <main id="main">{children}</main>
+      <footer>
+        <div className="wrap stack" style={{ padding: "28px 24px", gap: 8 }}>
+          <span className="display" style={{ fontSize: 26 }}>IMPOSTER YIELD!</span>
+          <span><b>{DISCLAIMER}</b></span>
+          <span className="small">Runs on the Sepolia testnet with test tokens only. Built with Fully Homomorphic Encryption on the Zama Protocol. <a href={GITHUB_URL} target="_blank" rel="noreferrer">Source on GitHub</a></span>
+        </div>
+      </footer>
+    </>
+  );
+}
