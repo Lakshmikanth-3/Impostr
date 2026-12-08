@@ -8,7 +8,7 @@ Deadline: December 14, 2026, 23:59 AOE.
 - [ ] Check whether the bounty needs a Zama API key (the testnet relayer itself needs none)
 - [x] `supabase/schema.sql` run in the Supabase project
 - [x] Frontend hosted: https://imposter-yield.vercel.app
-- [ ] One full round on Sepolia (`cd frontend && npm run e2e`); settlement tx linked in the README
+- [x] One full round on Sepolia (`cd frontend && npm run e2e`); settlement tx linked in the README
 - [ ] One round in the browser with MetaMask (card reveal and vote)
 - [ ] README: live link, contract addresses, video link
 - [ ] Disclaimer visible in the app footer and README ✓
