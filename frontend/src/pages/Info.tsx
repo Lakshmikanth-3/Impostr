@@ -1,0 +1,68 @@
+import { Link } from "react-router-dom";
+import { Avatar } from "../components/Avatar";
+import { FAQ, HOW_TO } from "./content";
+import { DISCLAIMER } from "../lib/config";
+
+const Page = ({ children }: { children: React.ReactNode }) => <div className="wrap stack" style={{ padding: "32px 24px", gap: 24 }}>{children}</div>;
+
+export function HowToPlay() {
+  return (
+    <Page>
+      <span className="tag">HOW TO PLAY</span>
+      <ol className="stack" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {HOW_TO.map((h, i) => (
+          <li key={i} className="panel row" style={{ flexWrap: "nowrap", gap: 16, boxShadow: "4px 4px 0 var(--ink)" }}>
+            <span className="avatar" style={{ width: 72, height: 72 }}><Avatar kind={h.kind} size="100%" /></span>
+            <span><b className="display" style={{ fontSize: 26 }}>{i + 1}. {h.t}</b><br />{h.d}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="grid" style={{ "--min": "300px" } as React.CSSProperties}>
+        <div className="panel stack" style={{ background: "var(--mint)" }}><h2 style={{ fontSize: 28 }}>THE CREW (3 PLAYERS)</h2><span>You know the secret word. Give clues that show you know it, without making it easy for the imposter to guess. Then vote for the player whose clue didn't fit.</span></div>
+        <div className="panel stack" style={{ background: "var(--pink)" }}><h2 style={{ fontSize: 28 }}>THE IMPOSTER (1 PLAYER)</h2><span>You don't know the word. Listen to the others, then give a clue vague enough to blend in. Survive the vote and you take all the yield.</span></div>
+        <div className="panel stack" style={{ background: "var(--butter)" }}><h2 style={{ fontSize: 28 }}>HOW THE WINNER IS DECIDED</h2><span>The crew wins only if the imposter gets more votes than everyone else. A tie, or the wrong player on top, means the imposter got away.</span></div>
+      </div>
+      <div className="panel stack" style={{ background: "var(--sky)" }}>
+        <h2 style={{ fontSize: 28 }}>PRACTICE ROUND</h2>
+        <span>The secret word is <b>PIZZA</b>. Clues go around the table:</span>
+        <span>Sleuth: <b>"cheese"</b> · Glitch: <b>"slice"</b> · Captain Rook: <b>"round"</b> · Zorp: <b>"oven"</b></span>
+        <span>"Round" fits a pizza, but it also fits a lot of things. Captain Rook might be bluffing. Who would you vote for?</span>
+        <div className="row"><Link className="btn" to="/demo">Play a practice round</Link></div>
+      </div>
+    </Page>
+  );
+}
+
+export function Faq() {
+  return (
+    <Page>
+      <span className="tag">FAQ</span>
+      <div className="stack" style={{ gap: 10 }}>{FAQ.map((f) => <details key={f.q} className="faq"><summary>{f.q}</summary><div>{f.a}</div></details>)}</div>
+    </Page>
+  );
+}
+
+export function Privacy() {
+  return (
+    <Page>
+      <span className="tag">PRIVACY CENTER</span>
+      <p style={{ margin: 0, fontSize: 22 }}>Fully Homomorphic Encryption (FHE) lets the game work on encrypted information without first exposing the secret. Here is exactly what is private and what is public.</p>
+      <div className="grid" style={{ "--min": "300px" } as React.CSSProperties}>
+        <div className="panel stack" style={{ background: "var(--lilac)", gap: 8 }}><h2 style={{ fontSize: 28 }}>PRIVATE</h2>
+          <span>Who the imposter is, until the reveal</span><span>The secret word, until the reveal</span><span>Your card: only your wallet can decrypt it</span><span>Every individual vote, forever</span><span>Your ctUSD balance, forever</span></div>
+        <div className="panel stack" style={{ gap: 8 }}><h2 style={{ fontSize: 28 }}>PUBLIC</h2>
+          <span>Player addresses and seats</span><span>The stake amount</span><span>Clues you submit (they're meant to be heard)</span><span>Whether a player has voted (not who for)</span><span>Final imposter, word and vote totals after the reveal</span><span>Transaction data on Sepolia</span></div>
+        <div className="panel stack" style={{ background: "var(--butter)", gap: 8 }}><h2 style={{ fontSize: 28 }}>HOW THE REVEAL IS VERIFIED</h2>
+          <span>1. After voting, the contract marks the imposter, word and vote totals as ready to open.</span><span>2. Zama's relayer returns the values plus a signed decryption proof.</span><span>3. The contract checks the proof on-chain.</span><span>4. Only then does it decide the winner and pay out.</span></div>
+      </div>
+      <div className="panel stack" style={{ background: "var(--muted)", gap: 8 }}>
+        <h2 style={{ fontSize: 28 }}>HONEST LIMITS</h2>
+        <span>• Payouts are encrypted ctUSD transfers, but because the result and stake are public, anyone can work out how one round's yield was split.</span>
+        <span>• Clues are public on purpose. What you say can give you away.</span>
+        <span>• This app keeps your decrypted card only in memory while the tab is open. It never saves it to storage, logs or URLs.</span>
+        <span>• Player names and characters are stored off-chain in a small database, signed by your wallet. They are public.</span>
+        <span><b>{DISCLAIMER}</b> It has not been audited.</span>
+      </div>
+    </Page>
+  );
+}
