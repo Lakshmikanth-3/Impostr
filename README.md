@@ -33,6 +33,17 @@ Payouts are sent as ERC-7984 confidential tokens (ctUSD). The game wraps the who
 
 ![Four players around the table](docs/assets/table-render.jpg)
 
+## Sepolia deployment
+
+| Contract | Address |
+| --- | --- |
+| ImposterGame | [0x7e2b974e002ce79A19981fff3b26Ee2Ac7131Cc0](https://sepolia.etherscan.io/address/0x7e2b974e002ce79A19981fff3b26Ee2Ac7131Cc0) |
+| TestUSD (tUSD) | [0xF91b1443A2826e70C18ed87Cf6A2601c089c52B9](https://sepolia.etherscan.io/address/0xF91b1443A2826e70C18ed87Cf6A2601c089c52B9) |
+| MockYieldVault | [0xAd06B5Ca0fB845b18C56Dba48094B4D2130A0f73](https://sepolia.etherscan.io/address/0xAd06B5Ca0fB845b18C56Dba48094B4D2130A0f73) |
+| ConfidentialTestUSD (ctUSD, ERC-7984) | [0x568b68F518a0D6E643b756F73B2f8F155e157adc](https://sepolia.etherscan.io/address/0x568b68F518a0D6E643b756F73B2f8F155e157adc) |
+
+Deployed at block 12296430.
+
 ## Frontend
 
 React + Vite app in [frontend/](frontend/): landing page, player setup with 8 original characters, create/join rooms, secret card decryption, clues, encrypted voting, a reveal that is shown only after the contract has checked the decryption proof, leaderboard and profile built from on-chain events, and a private ctUSD wallet view.
