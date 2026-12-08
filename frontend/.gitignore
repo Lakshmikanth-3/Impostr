@@ -26,3 +26,5 @@ dist-ssr
 .vercel
 .env*
 !.env.example
+
+.e2e-wallets.json
