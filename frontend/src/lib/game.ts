@@ -4,7 +4,8 @@ import TokenAbi from "./abi/TestUSD.json";
 import CTokenAbi from "./abi/ConfidentialTestUSD.json";
 import { ADDR, DEPLOY_BLOCK } from "./config";
 import { readProvider } from "./wallet";
-import { getZama } from "./zama";
+// The FHE SDK (WASM) is large, so it loads only when a player first decrypts or votes.
+const getZama = async (addr: string) => (await import("./zama")).getZama(addr);
 
 export const PHASES = ["None", "Lobby", "Clues", "Voting", "Revealing", "Settled", "Cancelled"] as const;
 export type Phase = (typeof PHASES)[number];
@@ -75,7 +76,7 @@ export const requestReveal = (s: JsonRpcSigner, id: bigint, step?: TxStep) => se
 export async function decryptMyCard(s: JsonRpcSigner, id: bigint): Promise<number> {
   const addr = await s.getAddress();
   const handle: string = await gameW(s).getMyCard(id);
-  const sdk = getZama(addr);
+  const sdk = await getZama(addr);
   const out = await sdk.decryption.decryptValues([{ encryptedValue: handle as `0x${string}`, contractAddress: ADDR.game }]);
   return Number(out[handle as `0x${string}`]);
 }
@@ -83,7 +84,7 @@ export async function decryptMyCard(s: JsonRpcSigner, id: bigint): Promise<numbe
 /** Encrypts the chosen seat in the browser and submits it. The plaintext choice never leaves this device. */
 export async function vote(s: JsonRpcSigner, id: bigint, seat: number, step?: TxStep) {
   const addr = await s.getAddress();
-  const enc = await getZama(addr).encrypt({ values: [{ type: "euint8", value: BigInt(seat) }], contractAddress: ADDR.game, userAddress: addr as `0x${string}` });
+  const enc = await (await getZama(addr)).encrypt({ values: [{ type: "euint8", value: BigInt(seat) }], contractAddress: ADDR.game, userAddress: addr as `0x${string}` });
   return send(gameW(s).vote(id, enc.encryptedValues[0], enc.inputProof), step);
 }
 
@@ -91,7 +92,7 @@ export async function vote(s: JsonRpcSigner, id: bigint, seat: number, step?: Tx
 export async function finalizeReveal(s: JsonRpcSigner, id: bigint, step?: TxStep) {
   const addr = await s.getAddress();
   const handles: string[] = [...(await gameRead().revealHandles(id))];
-  const res = await getZama(addr).decryption.decryptPublicValues(handles as `0x${string}`[]);
+  const res = await (await getZama(addr)).decryption.decryptPublicValues(handles as `0x${string}`[]);
   return send(gameW(s).finalizeReveal(id, res.abiEncodedClearValues, res.decryptionProof), step);
 }
 
@@ -100,7 +101,7 @@ export async function decryptMyCtusd(s: JsonRpcSigner): Promise<bigint> {
   const addr = await s.getAddress();
   const handle: string = await new Contract(ADDR.cToken, CTokenAbi, readProvider).confidentialBalanceOf(addr);
   if (/^0x0+$/.test(handle)) return 0n;
-  const out = await getZama(addr).decryption.decryptValues([{ encryptedValue: handle as `0x${string}`, contractAddress: ADDR.cToken }]);
+  const out = await (await getZama(addr)).decryption.decryptValues([{ encryptedValue: handle as `0x${string}`, contractAddress: ADDR.cToken }]);
   return BigInt(out[handle as `0x${string}`] as bigint);
 }
 
