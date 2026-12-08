@@ -1,4 +1,5 @@
 import { DeployFunction } from "hardhat-deploy/types";
+import { vars } from "hardhat/config";
 import { HardhatRuntimeEnvironment } from "hardhat/types";
 import fs from "node:fs";
 
@@ -7,7 +8,11 @@ const RATE_PER_SECOND_WAD = 83_333_333_333_333n;
 const VAULT_RESERVE = 100_000n * 10n ** 6n;
 
 const func: DeployFunction = async function (hre: HardhatRuntimeEnvironment) {
+  if (hre.network.name !== "hardhat" && !vars.has("MNEMONIC")) {
+    throw new Error("Set your deployer wallet first: npx hardhat vars set MNEMONIC (its seed phrase; the wallet needs Sepolia ETH).");
+  }
   const { deployer } = await hre.getNamedAccounts();
+  console.log(`Deploying from ${deployer} on ${hre.network.name}`);
   const { deploy, execute } = hre.deployments;
 
   const token = await deploy("TestUSD", { from: deployer, log: true });
@@ -37,9 +42,7 @@ const func: DeployFunction = async function (hre: HardhatRuntimeEnvironment) {
       `VITE_CTOKEN_ADDRESS=${cToken.address}`,
       `VITE_DEPLOY_BLOCK=${block}`,
     ];
-    fs.writeFileSync("frontend/.env.local", lines.join("
-") + "
-");
+    fs.writeFileSync("frontend/.env.local", lines.join("\n") + "\n");
     console.log("Wrote contract addresses to frontend/.env.local");
   }
 };
