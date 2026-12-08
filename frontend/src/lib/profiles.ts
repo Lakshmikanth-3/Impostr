@@ -56,5 +56,6 @@ export async function saveProfile(signer: JsonRpcSigner, name: string, kind: Kin
   if (error) throw new Error("Could not save your profile: " + error.message);
   const p = { address, name, kind, verified: true };
   cache.set(address, p);
+  window.dispatchEvent(new Event("profile-updated"));
   return p;
 }

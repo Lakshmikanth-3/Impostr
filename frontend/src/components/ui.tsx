@@ -31,11 +31,17 @@ export function ErrorBox({ error, onRetry }: { error?: string; onRetry?: () => v
 export function useProfiles(addresses: string[]) {
   const key = addresses.map((a) => a.toLowerCase()).join(",");
   const [map, setMap] = useState<Record<string, Profile>>({});
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const f = () => setTick((t) => t + 1);
+    window.addEventListener("profile-updated", f);
+    return () => window.removeEventListener("profile-updated", f);
+  }, []);
   useEffect(() => {
     let live = true;
     if (key) getProfiles(key.split(",")).then((m) => live && setMap(m)).catch(() => {});
     return () => { live = false; };
-  }, [key]);
+  }, [key, tick]);
   return map;
 }
 
