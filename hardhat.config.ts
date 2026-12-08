@@ -9,7 +9,12 @@ import { vars } from "hardhat/config";
 
 // Run `npx hardhat vars set MNEMONIC`, `INFURA_API_KEY`, `ETHERSCAN_API_KEY` before deploying to Sepolia.
 const MNEMONIC = vars.get("MNEMONIC", "test test test test test test test test test test test junk");
-const INFURA_API_KEY = vars.get("INFURA_API_KEY", "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz");
+// RPC: SEPOLIA_RPC_URL if set, else Infura if INFURA_API_KEY is set, else a public Sepolia RPC.
+const SEPOLIA_RPC_URL = vars.has("SEPOLIA_RPC_URL")
+  ? vars.get("SEPOLIA_RPC_URL")
+  : vars.has("INFURA_API_KEY")
+    ? `https://sepolia.infura.io/v3/${vars.get("INFURA_API_KEY")}`
+    : "https://ethereum-sepolia-rpc.publicnode.com";
 
 const config: HardhatUserConfig = {
   defaultNetwork: "hardhat",
@@ -20,7 +25,7 @@ const config: HardhatUserConfig = {
     sepolia: {
       accounts: { mnemonic: MNEMONIC, path: "m/44'/60'/0'/0/", count: 10 },
       chainId: 11155111,
-      url: `https://sepolia.infura.io/v3/${INFURA_API_KEY}`,
+      url: SEPOLIA_RPC_URL,
     },
   },
   solidity: {
