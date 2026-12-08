@@ -1,0 +1,154 @@
+import { Contract, type ContractTransactionResponse, type JsonRpcSigner } from "ethers";
+import GameAbi from "./abi/ImposterGame.json";
+import TokenAbi from "./abi/TestUSD.json";
+import CTokenAbi from "./abi/ConfidentialTestUSD.json";
+import { ADDR, DEPLOY_BLOCK } from "./config";
+import { readProvider } from "./wallet";
+import { getZama } from "./zama";
+
+export const PHASES = ["None", "Lobby", "Clues", "Voting", "Revealing", "Settled", "Cancelled"] as const;
+export type Phase = (typeof PHASES)[number];
+
+export type Room = {
+  id: bigint; phase: Phase; joined: number; clueTurn: number; votes: number; crewWon: boolean;
+  revealedImposter: number; revealedWord: number; lobbyDeadline: number; clueDeadline: number; voteDeadline: number;
+  stake: bigint; shares: bigint; players: string[]; clues: string[]; hasVoted: boolean[]; revealedVotes: number[];
+};
+
+export const gameRead = () => new Contract(ADDR.game, GameAbi, readProvider);
+export const tokenRead = () => new Contract(ADDR.token, TokenAbi, readProvider);
+const gameW = (s: JsonRpcSigner) => new Contract(ADDR.game, GameAbi, s);
+const tokenW = (s: JsonRpcSigner) => new Contract(ADDR.token, TokenAbi, s);
+
+export async function getRoom(id: bigint): Promise<Room> {
+  const v = await gameRead().getRoom(id);
+  return {
+    id, phase: PHASES[Number(v.phase)], joined: Number(v.joined), clueTurn: Number(v.clueTurn), votes: Number(v.votes),
+    crewWon: v.crewWon, revealedImposter: Number(v.revealedImposter), revealedWord: Number(v.revealedWord),
+    lobbyDeadline: Number(v.lobbyDeadline), clueDeadline: Number(v.clueDeadline), voteDeadline: Number(v.voteDeadline),
+    stake: v.stake, shares: v.shares, players: [...v.players], clues: [...v.clues],
+    hasVoted: [...v.hasVoted], revealedVotes: [...v.revealedVotes].map(Number),
+  };
+}
+
+export const seatOf = (room: Room, addr?: string) =>
+  addr ? room.players.findIndex((p) => p.toLowerCase() === addr.toLowerCase()) : -1;
+
+export type TxStep = (s: "wallet" | "pending" | "done", hash?: string) => void;
+
+async function send(p: Promise<ContractTransactionResponse>, step?: TxStep) {
+  step?.("wallet");
+  const tx = await p;
+  step?.("pending", tx.hash);
+  const r = await tx.wait();
+  step?.("done", tx.hash);
+  return r!;
+}
+
+export async function tokenBalance(addr: string): Promise<bigint> { return tokenRead().balanceOf(addr); }
+
+export async function faucet(s: JsonRpcSigner, step?: TxStep) { return send(tokenW(s).faucet(), step); }
+
+export async function ensureAllowance(s: JsonRpcSigner, amount: bigint, step?: TxStep) {
+  const owner = await s.getAddress();
+  const cur: bigint = await tokenRead().allowance(owner, ADDR.game);
+  if (cur >= amount) return;
+  await send(tokenW(s).approve(ADDR.game, amount), step);
+}
+
+export async function createRoom(s: JsonRpcSigner, stake: bigint, step?: TxStep): Promise<bigint> {
+  const r = await send(gameW(s).createRoom(stake), step);
+  const g = gameW(s);
+  for (const log of r.logs) {
+    try { const ev = g.interface.parseLog(log); if (ev?.name === "RoomCreated") return ev.args.roomId as bigint; } catch { /* other contract */ }
+  }
+  throw new Error("Room created but its id was not found in the receipt.");
+}
+
+export const joinRoom = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(gameW(s).joinRoom(id), step);
+export const cancelRoom = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(gameW(s).cancelRoom(id), step);
+export const submitClue = (s: JsonRpcSigner, id: bigint, clue: string, step?: TxStep) => send(gameW(s).submitClue(id, clue), step);
+export const skipClue = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(gameW(s).skipClue(id), step);
+export const requestReveal = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(gameW(s).requestReveal(id), step);
+
+/** Decrypts the caller's own card with a user-signed permit. Returns 255 for the imposter, else a word index. */
+export async function decryptMyCard(s: JsonRpcSigner, id: bigint): Promise<number> {
+  const addr = await s.getAddress();
+  const handle: string = await gameW(s).getMyCard(id);
+  const sdk = getZama(addr);
+  const out = await sdk.decryption.decryptValues([{ encryptedValue: handle as `0x${string}`, contractAddress: ADDR.game }]);
+  return Number(out[handle as `0x${string}`]);
+}
+
+/** Encrypts the chosen seat in the browser and submits it. The plaintext choice never leaves this device. */
+export async function vote(s: JsonRpcSigner, id: bigint, seat: number, step?: TxStep) {
+  const addr = await s.getAddress();
+  const enc = await getZama(addr).encrypt({ values: [{ type: "euint8", value: BigInt(seat) }], contractAddress: ADDR.game, userAddress: addr as `0x${string}` });
+  return send(gameW(s).vote(id, enc.encryptedValues[0], enc.inputProof), step);
+}
+
+/** Fetches the public decryption + KMS proof and lets the contract verify it. No result is shown before this succeeds. */
+export async function finalizeReveal(s: JsonRpcSigner, id: bigint, step?: TxStep) {
+  const addr = await s.getAddress();
+  const handles: string[] = [...(await gameRead().revealHandles(id))];
+  const res = await getZama(addr).decryption.decryptPublicValues(handles as `0x${string}`[]);
+  return send(gameW(s).finalizeReveal(id, res.abiEncodedClearValues, res.decryptionProof), step);
+}
+
+/** Encrypted ctUSD balance handle; only the holder can decrypt it. */
+export async function decryptMyCtusd(s: JsonRpcSigner): Promise<bigint> {
+  const addr = await s.getAddress();
+  const handle: string = await new Contract(ADDR.cToken, CTokenAbi, readProvider).confidentialBalanceOf(addr);
+  if (/^0x0+$/.test(handle)) return 0n;
+  const out = await getZama(addr).decryption.decryptValues([{ encryptedValue: handle as `0x${string}`, contractAddress: ADDR.cToken }]);
+  return BigInt(out[handle as `0x${string}`] as bigint);
+}
+
+/** Rooms the given address joined, newest first, from public PlayerJoined events. */
+export async function myRoomIds(addr: string): Promise<bigint[]> {
+  const g = gameRead();
+  const logs = await g.queryFilter(g.filters.PlayerJoined(null, null, addr), DEPLOY_BLOCK);
+  return [...new Set(logs.map((l) => ("args" in l ? (l.args[0] as bigint) : 0n)))].filter(Boolean).reverse();
+}
+
+export async function openRoomIds(limit = 12): Promise<bigint[]> {
+  const next: bigint = await gameRead().nextRoomId();
+  const ids: bigint[] = [];
+  for (let i = next - 1n; i >= 1n && ids.length < limit * 3; i--) ids.push(i);
+  const rooms = await Promise.all(ids.map(getRoom));
+  return rooms.filter((r) => r.phase === "Lobby" && r.lobbyDeadline * 1000 > Date.now()).slice(0, limit).map((r) => r.id);
+}
+
+export type Settled = { roomId: bigint; imposterSeat: number; wordIndex: number; crewWon: boolean; yieldPerWinner: bigint; tx: string };
+export async function settledRounds(): Promise<Settled[]> {
+  const g = gameRead();
+  const logs = await g.queryFilter(g.filters.Settled(), DEPLOY_BLOCK);
+  return logs.map((l) => {
+    const a = (l as unknown as { args: unknown[] }).args;
+    return { roomId: a[0] as bigint, imposterSeat: Number(a[1]), wordIndex: Number(a[2]), crewWon: a[3] as boolean, yieldPerWinner: a[4] as bigint, tx: l.transactionHash };
+  });
+}
+
+/** Maps wallet/contract errors to plain words. Never hides that something failed. */
+export function friendlyError(e: unknown): string {
+  const err = e as { code?: string | number; shortMessage?: string; message?: string; revert?: { name?: string }; info?: { error?: { code?: number } } };
+  if (err?.code === "ACTION_REJECTED" || err?.code === 4001 || err?.info?.error?.code === 4001) return "You rejected the request in your wallet. Nothing was sent.";
+  const name = err?.revert?.name ?? /reverted with custom error '(\w+)/.exec(err?.message ?? "")?.[1];
+  const map: Record<string, string> = {
+    WrongPhase: "The room is not in the right stage for that. Refresh to see where it is.",
+    NotPlayer: "This wallet is not seated in this room.",
+    AlreadyJoined: "This wallet already has a seat in this room.",
+    NotYourTurn: "It is not your turn to give a clue yet.",
+    ClueTooLong: "That clue is too long. Use a single short word.",
+    AlreadyVoted: "Your vote is already sealed.",
+    TooEarly: "Too early: the timer for this stage has not run out.",
+    TooLate: "Too late: the timer for this stage has run out.",
+    BadStake: "The stake must be more than zero.",
+  };
+  if (name && map[name]) return map[name];
+  const m = err?.shortMessage ?? err?.message ?? String(e);
+  if (/insufficient funds/i.test(m)) return "Not enough Sepolia ETH to pay gas. Get some from a Sepolia faucet.";
+  if (/transfer amount exceeds balance|ERC20InsufficientBalance/i.test(m)) return "Not enough tUSD. Use the faucet in your wallet page.";
+  if (/timeout|timed out/i.test(m)) return "The privacy service is taking too long. Your card is still safe and sealed. Try again in a moment.";
+  return m.length > 220 ? m.slice(0, 220) + "…" : m;
+}
