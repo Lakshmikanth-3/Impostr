@@ -26,6 +26,25 @@ Payouts are sent as ERC-7984 confidential tokens (ctUSD). The game wraps the who
 - `TestUSD` – 6-decimal test token with a public faucet
 - `ConfidentialTestUSD` – ERC-7984 wrapper of TestUSD (OpenZeppelin Confidential Contracts); all payouts are in ctUSD
 
+## Play
+
+- **Live app:** _added after the Sepolia deploy_
+- **Demo without a wallet:** open the app and choose **Try demo** (clearly labelled as simulated)
+
+![Four players around the table](docs/assets/table-render.jpg)
+
+## Frontend
+
+React + Vite app in [frontend/](frontend/): landing page, player setup with 8 original characters, create/join rooms, secret card decryption, clues, encrypted voting, a reveal that is shown only after the contract has checked the decryption proof, leaderboard and profile built from on-chain events, and a private ctUSD wallet view.
+
+- Decrypted cards stay in memory only: never in storage, logs or URLs.
+- Relayer calls go through [supabase/functions/relayer](supabase/functions/relayer) so the Zama API key stays server-side.
+- Player names and characters are cosmetic, wallet-signed and stored in Supabase ([supabase/schema.sql](supabase/schema.sql)); if it is unreachable, a character is derived from the address.
+
+```bash
+npm run frontend        # http://localhost:5173 (use --port to change)
+```
+
 ## Setup
 
 ```bash
@@ -40,8 +59,10 @@ Deploy to Sepolia:
 npx hardhat vars set MNEMONIC
 npx hardhat vars set INFURA_API_KEY
 npx hardhat vars set ETHERSCAN_API_KEY
-npm run deploy:sepolia
+npm run deploy:sepolia   # also writes frontend/.env.local with the addresses
 ```
+
+Then copy `frontend/.env.example` values for the relayer proxy and Supabase into `frontend/.env.local`.
 
 See [docs/PRD.md](docs/PRD.md) for the full design.
 
