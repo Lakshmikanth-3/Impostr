@@ -46,6 +46,8 @@ Deployed at block 12296430. Source verified on [Sourcify](https://sourcify.dev/s
 
 A full 4-player round has been run on Sepolia with the real relayer and KMS proof: [settlement transaction](https://sepolia.etherscan.io/tx/0x5046be12d65fa874472ceaaeb7d9b6e856471b0ccb792797b21e7b4c1cf602b6) (room 2: encrypted cards, encrypted votes, crew win, private ctUSD payouts).
 
+Full test report: [docs/TESTING.md](docs/TESTING.md).
+
 End-to-end round on real Sepolia: `cd frontend && npm run e2e` (spends test gas from the `PRIVATE_KEY` wallet; add `-- --check` for a free relayer check).
 
 ## Frontend
