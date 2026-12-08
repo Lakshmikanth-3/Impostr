@@ -5,7 +5,7 @@ Deadline: December 14, 2026, 23:59 AOE.
 ## Checklist
 
 - [x] Contracts deployed to Sepolia and verified on Sourcify
-- [ ] Check whether the bounty needs a Zama API key (the testnet relayer itself needs none)
+- [x] API key: confirmed with Zama on 2026-12-09 that the Sepolia gaming track needs none
 - [x] `supabase/schema.sql` run in the Supabase project
 - [x] Frontend hosted: https://imposter-yield.vercel.app
 - [x] One full round on Sepolia (`cd frontend && npm run e2e`); settlement tx linked in the README
@@ -13,7 +13,7 @@ Deadline: December 14, 2026, 23:59 AOE.
 - [ ] README: live link, contract addresses, video link
 - [ ] Disclaimer visible in the app footer and README ✓
 - [ ] Project name contains no "Zama" ✓
-- [ ] Submitted once, from the email tied to the Zama API key
+- [ ] Submitted once, from one email address (the one used to contact Zama)
 - [ ] 3-minute video with your own voice
 - [ ] X thread posted
 
