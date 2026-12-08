@@ -18,7 +18,7 @@ export const FAQ: { q: string; a: string }[] = [
   { q: "Who wins?", a: "The crew wins if the imposter gets strictly more votes than every other player. A tie, or anyone else on top, means the imposter got away." },
   { q: "Do I get my stake back?", a: "Yes. Every player gets their full stake back, win or lose. Only the yield goes to the winning side." },
   { q: "What is ctUSD?", a: "Payouts are sent as ctUSD, a confidential ERC-7984 token that wraps tUSD. Your ctUSD balance is encrypted; only you can see it." },
-  { q: "What if someone doesn't give a clue?", a: "Each turn has a timer. When it runs out, anyone can skip that player so the game keeps moving." },
+  { q: "What if someone doesn't give a clue?", a: "The clue round has a 10-minute timer. When it runs out, anyone can skip the missing clues so the game keeps moving." },
   { q: "What if someone doesn't vote?", a: "Voting closes after its timer. Missing votes simply don't count." },
   { q: "What if not enough players join?", a: "If the room doesn't fill within 30 minutes, anyone can cancel it and every joined player gets their stake back." },
   { q: "How do I know the result wasn't faked?", a: "The final values come with a decryption proof from Zama's key management network. The contract checks that proof before it pays anyone. The app shows no result until that check passes." },
