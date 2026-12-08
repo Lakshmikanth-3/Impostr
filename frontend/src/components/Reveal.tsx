@@ -42,7 +42,7 @@ export function Reveal({ d }: { d: RevealData }) {
             return (
               <div key={i} className="seat" style={{ background: isImp ? "var(--pink)" : "var(--paper)", transform: isImp ? "rotate(-3deg) scale(1.04)" : undefined, transition: "all .5s" }}>
                 <span className="avatar" style={{ width: "100%", aspectRatio: "1" }}><Avatar kind={p.kind} size="100%" /></span>
-                <b className="display">{p.name}{d.me === i ? " (you)" : ""}</b>
+                <b className="display">{p.name}{d.me === i && p.name !== "You" ? " (you)" : ""}</b>
                 <span>{d.votes[i]} vote{d.votes[i] === 1 ? "" : "s"}</span>
                 {isImp && <b style={{ color: "#C4262C" }}>IMPOSTER</b>}
               </div>
