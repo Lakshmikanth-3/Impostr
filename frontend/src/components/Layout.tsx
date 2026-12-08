@@ -13,7 +13,8 @@ function WalletButton() {
   const [open, setOpen] = useState(false);
   const prof = useProfiles(w.address ? [w.address] : [])[w.address?.toLowerCase() ?? ""];
   if (!w.address) {
-    return <button className="btn" onClick={() => w.connect().catch((e) => alert(e.message))} disabled={w.connecting}>{w.hasWallet ? (w.connecting ? "Connecting…" : "Connect wallet") : "Get a wallet"}</button>;
+    if (!w.hasWallet) return <a className="btn" href="https://metamask.io/download/" target="_blank" rel="noreferrer">Get a wallet</a>;
+    return <button className="btn" onClick={() => w.connect().catch(() => {})} disabled={w.connecting}>{w.connecting ? "Connecting…" : "Connect wallet"}</button>;
   }
   return (
     <div style={{ position: "relative" }} className="row">
