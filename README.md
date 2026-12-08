@@ -28,7 +28,7 @@ Payouts are sent as ERC-7984 confidential tokens (ctUSD). The game wraps the who
 
 ## Play
 
-- **Live app:** _added after the Sepolia deploy_
+- **Live app:** https://imposter-yield.vercel.app
 - **Demo without a wallet:** open the app and choose **Try demo** (clearly labelled as simulated)
 
 ![Four players around the table](docs/assets/table-render.jpg)
