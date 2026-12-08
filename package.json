@@ -7,7 +7,8 @@
     "compile": "cross-env TS_NODE_TRANSPILE_ONLY=true hardhat compile",
     "test": "hardhat test",
     "deploy:sepolia": "hardhat deploy --network sepolia",
-    "export-abi": "node scripts/export-abi.mjs"
+    "export-abi": "node scripts/export-abi.mjs",
+    "frontend": "npm --prefix frontend run dev"
   },
   "dependencies": {
     "@fhevm/mock-utils": "^0.4.2",
