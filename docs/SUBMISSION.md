@@ -4,11 +4,12 @@ Deadline: December 14, 2026, 23:59 AOE.
 
 ## Checklist
 
-- [ ] Contracts deployed and verified on Sepolia (`npm run deploy:sepolia`, then `npx hardhat etherscan-verify --network sepolia`)
-- [ ] Relayer proxy deployed with your Zama API key (`supabase functions deploy relayer --no-verify-jwt`)
-- [ ] `supabase/schema.sql` run in the Supabase project
-- [ ] Frontend hosted (e.g. Vercel: root `frontend`, build `npm run build`, output `dist`, env vars from `.env.example`)
-- [ ] One full 4-wallet round played on Sepolia; settlement tx linked in the README
+- [x] Contracts deployed to Sepolia and verified on Sourcify
+- [ ] Check whether the bounty needs a Zama API key (the testnet relayer itself needs none)
+- [x] `supabase/schema.sql` run in the Supabase project
+- [x] Frontend hosted: https://imposter-yield.vercel.app
+- [ ] One full round on Sepolia (`cd frontend && npm run e2e`); settlement tx linked in the README
+- [ ] One round in the browser with MetaMask (card reveal and vote)
 - [ ] README: live link, contract addresses, video link
 - [ ] Disclaimer visible in the app footer and README ✓
 - [ ] Project name contains no "Zama" ✓
