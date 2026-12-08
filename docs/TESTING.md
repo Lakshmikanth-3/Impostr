@@ -1,0 +1,36 @@
+# Testing
+
+## 1. Contract tests (Hardhat, FHEVM mock)
+
+`npm test`: 19 tests covering joins, dealing (exactly one imposter, card ACLs, randomness across 50 rooms),
+clue turns and timers, encrypted votes (double, late, out-of-range), the tally rule, crew and imposter
+payouts, ERC-7984 privacy of payouts, tampered reveal proofs, and cancel/refund.
+
+## 2. Full round on real Sepolia
+
+`cd frontend && npm run e2e` plays a 4-player round against the deployed contracts with Zama's real
+testnet relayer and KMS: each player decrypts only their own card, votes are encrypted, the reveal proof
+is checked on-chain, and each player decrypts their private ctUSD payout.
+
+Result on 2026-12-09: **PASS**, room 2, crew win (votes 3-1-0-0),
+[settlement transaction](https://sepolia.etherscan.io/tx/0x5046be12d65fa874472ceaaeb7d9b6e856471b0ccb792797b21e7b4c1cf602b6).
+The run found two bugs, both fixed: a join ran out of gas, and a just-signed decrypt permit was briefly
+rejected by the relayer.
+
+## 3. Live website, in a browser (no wallet), 2026-12-09
+
+Run against https://imposter-yield.vercel.app.
+
+| Suite | Checks | Result |
+| --- | --- | --- |
+| Pages: all 11 routes render, disclaimer on every page, demo banner only on the demo, 404 page | 33 | Pass |
+| Navigation, 8 characters, hero image, 16-question FAQ, leaderboard from on-chain events, no leaked secrets, no runtime errors | 15 | Pass |
+| Demo round: lobby, card reveal, clue, bots' clues, vote confirm, reveal, simulated label, rewards | 15 | Pass |
+| Demo outcomes: crew win (3 votes on the imposter) and imposter win (1-1-1-1 tie) | 2 | Pass |
+| Phone width (390 px): no page scrolls sideways | 7 | Pass |
+
+Fixed after this run: the demo labelled the player "You (you)", "Get a wallet" showed a browser alert
+instead of opening MetaMask, and the menu showed a scrollbar on phones.
+
+**Not covered by these suites:** wallet pop-ups (connect, approve, sign) on the website. They need a
+person with MetaMask and are tested by playing a round in the browser.
