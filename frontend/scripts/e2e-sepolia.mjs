@@ -62,21 +62,24 @@ for (const p of players.slice(1)) {
   if ((await provider.getBalance(p.address)) < parseEther("0.004")) await tx(`fund ${p.address}`, funder.sendTransaction({ to: p.address, value: parseEther("0.008") }));
 }
 
+// Add 50% to gas estimates: interest accrues between estimate and mining. Unused gas is not charged.
+const call = async (c, fn, ...args) => c[fn](...args, { gasLimit: ((await c[fn].estimateGas(...args)) * 3n) / 2n });
+
 const stake = parseUnits("5", 6);
 const game = (w) => new Contract(G.address, G.abi, w);
 const token = (w) => new Contract(T.address, T.abi, w);
 
 console.log("1. Tokens and approvals");
 for (const [i, p] of players.entries()) {
-  if ((await token(p).balanceOf(p.address)) < stake) await tx(`P${i + 1} faucet`, token(p).faucet());
-  await tx(`P${i + 1} approve`, token(p).approve(G.address, stake));
+  if ((await token(p).balanceOf(p.address)) < stake) await tx(`P${i + 1} faucet`, call(token(p), "faucet"));
+  await tx(`P${i + 1} approve`, call(token(p), "approve", G.address, stake));
 }
 
 console.log("2. Create and join");
-const created = await tx("createRoom", game(funder).createRoom(stake));
+const created = await tx("createRoom", call(game(funder), "createRoom", stake));
 const id = created.logs.map((l) => { try { return game(funder).interface.parseLog(l); } catch { return null; } }).find((e) => e?.name === "RoomCreated").args.roomId;
 console.log("  room", id.toString());
-for (const [i, p] of players.entries()) await tx(`P${i + 1} join`, game(p).joinRoom(id));
+for (const [i, p] of players.entries()) await tx(`P${i + 1} join`, call(game(p), "joinRoom", id));
 
 console.log("3. Each player decrypts only their own card");
 const sdks = players.map(zama);
@@ -91,19 +94,19 @@ if (imp < 0 || cards.filter((c) => c === 255).length !== 1) throw new Error("Exp
 console.log("  cards OK: one imposter, three matching words:", new Set(cards.filter((c) => c !== 255)).size === 1);
 
 console.log("4. Clues");
-for (const [i, p] of players.entries()) await tx(`P${i + 1} clue`, game(p).submitClue(id, `clue${i + 1}`));
+for (const [i, p] of players.entries()) await tx(`P${i + 1} clue`, call(game(p), "submitClue", id, `clue${i + 1}`));
 
 console.log("5. Encrypted votes (crew votes for the imposter)");
 for (const [i, p] of players.entries()) {
   const enc = await retry(`P${i + 1} encrypt`, () => encryptSeat(sdks[i], p.address, i === imp ? (imp + 1) % 4 : imp));
-  await tx(`P${i + 1} vote`, game(p).vote(id, enc.encryptedValues[0], enc.inputProof));
+  await tx(`P${i + 1} vote`, call(game(p), "vote", id, enc.encryptedValues[0], enc.inputProof));
 }
 
 console.log("6. Reveal with KMS proof");
-await tx("requestReveal", game(funder).requestReveal(id));
+await tx("requestReveal", call(game(funder), "requestReveal", id));
 const handles = [...(await game(funder).revealHandles(id))];
 const res = await retry("public decrypt", () => sdks[0].decryption.decryptPublicValues(handles));
-const done = await tx("finalizeReveal", game(funder).finalizeReveal(id, res.abiEncodedClearValues, res.decryptionProof));
+const done = await tx("finalizeReveal", call(game(funder), "finalizeReveal", id, res.abiEncodedClearValues, res.decryptionProof));
 const room = await game(funder).getRoom(id);
 console.log("  imposter seat", Number(room.revealedImposter), "| votes", [...room.revealedVotes].map(Number).join("-"), "| crew won:", room.crewWon);
 
