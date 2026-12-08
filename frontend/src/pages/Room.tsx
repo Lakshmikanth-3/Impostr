@@ -5,10 +5,9 @@ import { ErrorBox, TxStatus, useProfiles, type TxState } from "../components/ui"
 import { Reveal } from "../components/Reveal";
 import { NeedWallet } from "./Play";
 import { useWallet } from "../lib/wallet";
-import { cancelRoom, decryptMyCard, ensureAllowance, finalizeReveal, friendlyError, gameRead, getRoom, joinRoom, requestReveal, seatOf, skipClue, submitClue, vote, type Room as R, type TxStep } from "../lib/game";
+import { cancelRoom, decryptMyCard, ensureAllowance, finalizeReveal, friendlyError, gameRead, getRoom, joinRoom, queryAll, requestReveal, seatOf, skipClue, submitClue, vote, type Room as R, type TxStep } from "../lib/game";
 import { fallbackProfile, type Profile } from "../lib/profiles";
 import { IMPOSTER_CARD, wordAt } from "../lib/words";
-import { DEPLOY_BLOCK } from "../lib/config";
 import { fmt, ZERO } from "../lib/format";
 
 function useNow() {
@@ -99,7 +98,7 @@ export function Room() {
   useEffect(() => {
     if (room?.phase !== "Settled" || settleTx) return;
     const g = gameRead();
-    g.queryFilter(g.filters.Settled(id), DEPLOY_BLOCK).then((l) => { const e = l[0] as unknown as { transactionHash: string; args: unknown[] }; if (e) { setSettleTx(e.transactionHash); setYieldPer(e.args[4] as bigint); } }).catch(() => {});
+    queryAll(g.filters.Settled(id)).then((l) => { const e = l[0] as unknown as { transactionHash: string; args: unknown[] }; if (e) { setSettleTx(e.transactionHash); setYieldPer(e.args[4] as bigint); } }).catch(() => {});
   }, [room?.phase, id, settleTx]);
 
   const act = useAction(reload);

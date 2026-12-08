@@ -1,4 +1,4 @@
-import { Contract, type ContractTransactionResponse, type JsonRpcSigner } from "ethers";
+import { Contract, type ContractTransactionResponse, type DeferredTopicFilter, type JsonRpcSigner } from "ethers";
 import GameAbi from "./abi/ImposterGame.json";
 import TokenAbi from "./abi/TestUSD.json";
 import CTokenAbi from "./abi/ConfidentialTestUSD.json";
@@ -105,10 +105,22 @@ export async function decryptMyCtusd(s: JsonRpcSigner): Promise<bigint> {
   return BigInt(out[handle as `0x${string}`] as bigint);
 }
 
+/** Public RPCs cap eth_getLogs at 50,000 blocks, so search in pages from the deploy block. */
+const LOG_PAGE = 45_000;
+export async function queryAll(filter: DeferredTopicFilter) {
+  const g = gameRead();
+  const latest = await readProvider.getBlockNumber();
+  const pages = [];
+  for (let from = DEPLOY_BLOCK || Math.max(0, latest - LOG_PAGE); from <= latest; from += LOG_PAGE) {
+    pages.push(g.queryFilter(filter, from, Math.min(from + LOG_PAGE - 1, latest)));
+  }
+  return (await Promise.all(pages)).flat();
+}
+
 /** Rooms the given address joined, newest first, from public PlayerJoined events. */
 export async function myRoomIds(addr: string): Promise<bigint[]> {
   const g = gameRead();
-  const logs = await g.queryFilter(g.filters.PlayerJoined(null, null, addr), DEPLOY_BLOCK);
+  const logs = await queryAll(g.filters.PlayerJoined(null, null, addr));
   return [...new Set(logs.map((l) => ("args" in l ? (l.args[0] as bigint) : 0n)))].filter(Boolean).reverse();
 }
 
@@ -123,7 +135,7 @@ export async function openRoomIds(limit = 12): Promise<bigint[]> {
 export type Settled = { roomId: bigint; imposterSeat: number; wordIndex: number; crewWon: boolean; yieldPerWinner: bigint; tx: string };
 export async function settledRounds(): Promise<Settled[]> {
   const g = gameRead();
-  const logs = await g.queryFilter(g.filters.Settled(), DEPLOY_BLOCK);
+  const logs = await queryAll(g.filters.Settled());
   return logs.map((l) => {
     const a = (l as unknown as { args: unknown[] }).args;
     return { roomId: a[0] as bigint, imposterSeat: Number(a[1]), wordIndex: Number(a[2]), crewWon: a[3] as boolean, yieldPerWinner: a[4] as bigint, tx: l.transactionHash };
