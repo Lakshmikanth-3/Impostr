@@ -23,7 +23,10 @@ const config: HardhatUserConfig = {
   networks: {
     hardhat: { accounts: { mnemonic: MNEMONIC }, chainId: 31337 },
     sepolia: {
-      accounts: { mnemonic: MNEMONIC, path: "m/44'/60'/0'/0/", count: 10 },
+      // PRIVATE_KEY (one testnet-only key) wins over MNEMONIC when both are set.
+      accounts: vars.has("PRIVATE_KEY")
+        ? [vars.get("PRIVATE_KEY").trim().replace(/^(0x)?/, "0x")]
+        : { mnemonic: MNEMONIC, path: "m/44'/60'/0'/0/", count: 10 },
       chainId: 11155111,
       url: SEPOLIA_RPC_URL,
     },

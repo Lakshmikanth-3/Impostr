@@ -8,8 +8,8 @@ const RATE_PER_SECOND_WAD = 83_333_333_333_333n;
 const VAULT_RESERVE = 100_000n * 10n ** 6n;
 
 const func: DeployFunction = async function (hre: HardhatRuntimeEnvironment) {
-  if (hre.network.name !== "hardhat" && !vars.has("MNEMONIC")) {
-    throw new Error("Set your deployer wallet first: npx hardhat vars set MNEMONIC (its seed phrase; the wallet needs Sepolia ETH).");
+  if (hre.network.name !== "hardhat" && !vars.has("MNEMONIC") && !vars.has("PRIVATE_KEY")) {
+    throw new Error("Set your deployer wallet first: npx hardhat vars set PRIVATE_KEY (or MNEMONIC). Use a testnet-only wallet with Sepolia ETH.");
   }
   const { deployer } = await hre.getNamedAccounts();
   console.log(`Deploying from ${deployer} on ${hre.network.name}`);
