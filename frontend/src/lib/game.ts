@@ -78,12 +78,23 @@ export const submitClue = (s: JsonRpcSigner, id: bigint, clue: string, step?: Tx
 export const skipClue = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(call(gameW(s), "skipClue", id), step);
 export const requestReveal = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(call(gameW(s), "requestReveal", id), step);
 
+/** The relayer can reject a just-signed permit for a few seconds (its clock lags). Wait and retry that case only. */
+async function retryDecrypt<T>(fn: () => Promise<T>, tries = 5): Promise<T> {
+  for (let i = 1; ; i++) {
+    try { return await fn(); }
+    catch (e) {
+      if (i >= tries || !/requestValidity|validation_failed/i.test((e as Error)?.message ?? "")) throw e;
+      await new Promise((r) => setTimeout(r, 4000));
+    }
+  }
+}
+
 /** Decrypts the caller's own card with a user-signed permit. Returns 255 for the imposter, else a word index. */
 export async function decryptMyCard(s: JsonRpcSigner, id: bigint): Promise<number> {
   const addr = await s.getAddress();
   const handle: string = await gameW(s).getMyCard(id);
   const sdk = await getZama(addr);
-  const out = await sdk.decryption.decryptValues([{ encryptedValue: handle as `0x${string}`, contractAddress: ADDR.game }]);
+  const out = await retryDecrypt(() => sdk.decryption.decryptValues([{ encryptedValue: handle as `0x${string}`, contractAddress: ADDR.game }]));
   return Number(out[handle as `0x${string}`]);
 }
 
@@ -107,7 +118,8 @@ export async function decryptMyCtusd(s: JsonRpcSigner): Promise<bigint> {
   const addr = await s.getAddress();
   const handle: string = await new Contract(ADDR.cToken, CTokenAbi, readProvider).confidentialBalanceOf(addr);
   if (/^0x0+$/.test(handle)) return 0n;
-  const out = await (await getZama(addr)).decryption.decryptValues([{ encryptedValue: handle as `0x${string}`, contractAddress: ADDR.cToken }]);
+  const sdk = await getZama(addr);
+  const out = await retryDecrypt(() => sdk.decryption.decryptValues([{ encryptedValue: handle as `0x${string}`, contractAddress: ADDR.cToken }]));
   return BigInt(out[handle as `0x${string}`] as bigint);
 }
 
