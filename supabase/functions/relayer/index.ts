@@ -21,7 +21,11 @@ Deno.serve(async (req) => {
   const rest = url.pathname.replace(/^.*?\/relayer/, "") || "/";
   const upstream = await fetch(UPSTREAM + rest + url.search, {
     method: req.method,
-    headers: { "content-type": req.headers.get("content-type") ?? "application/json", "x-api-key": Deno.env.get("ZAMA_API_KEY") ?? "" },
+    headers: {
+      "content-type": req.headers.get("content-type") ?? "application/json",
+      // The Sepolia relayer is open; a key is only needed for mainnet.
+      ...(Deno.env.get("ZAMA_API_KEY") ? { "x-api-key": Deno.env.get("ZAMA_API_KEY")! } : {}),
+    },
     body: req.method === "GET" ? undefined : await req.arrayBuffer(),
   });
   const headers = new Headers(cors(origin));
