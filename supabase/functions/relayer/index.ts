@@ -4,18 +4,19 @@
 const UPSTREAM = "https://relayer.testnet.zama.org";
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "*").split(",");
 
-function cors(origin: string | null) {
+function cors(origin: string | null, requested?: string | null) {
   const allow = ALLOWED_ORIGINS.includes("*") ? "*" : origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
   return {
     "access-control-allow-origin": allow,
     "access-control-allow-methods": "GET,POST,OPTIONS",
-    "access-control-allow-headers": "content-type,x-zama-sdk-version,x-zama-sdk-layer,x-zama-sdk-runtime,x-zama-sdk-operation",
+    // Allow whatever the SDK asks to send; only content-type is forwarded upstream.
+    "access-control-allow-headers": requested ?? "content-type",
   };
 }
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
-  if (req.method === "OPTIONS") return new Response(null, { headers: cors(origin) });
+  if (req.method === "OPTIONS") return new Response(null, { headers: cors(origin, req.headers.get("access-control-request-headers")) });
   const url = new URL(req.url);
   // Strip the function prefix: /relayer/<rest> -> /<rest>
   const rest = url.pathname.replace(/^.*?\/relayer/, "") || "/";
