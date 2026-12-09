@@ -1,4 +1,4 @@
-import { HashRouter, Route, Routes, useLocation } from "react-router-dom";
+import { HashRouter, Link, Route, Routes, useLocation } from "react-router-dom";
 import { useEffect } from "react";
 import { Layout } from "./components/Layout";
 import { Home } from "./pages/Home";
@@ -30,7 +30,7 @@ export default function App() {
           <Route path="/profile" element={<Profile />} />
           <Route path="/wallet" element={<WalletPage />} />
           <Route path="/demo" element={<Demo />} />
-          <Route path="*" element={<div className="wrap" style={{ padding: 32 }}><h1>PAGE NOT FOUND</h1></div>} />
+          <Route path="*" element={<div className="wrap stack" style={{ padding: "64px 24px", minHeight: "50vh", alignItems: "flex-start" }}><h1 style={{ fontSize: 44 }}>PAGE NOT FOUND</h1><span>That page doesn't exist.</span><Link className="btn" to="/">Back to home</Link></div>} />
         </Routes>
       </Layout>
     </HashRouter>
