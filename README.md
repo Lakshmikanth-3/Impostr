@@ -21,6 +21,9 @@ Payouts are sent as ERC-7984 confidential tokens (ctUSD). The game wraps the who
 
 ## Contracts
 
+**The main game pays out in Zama's official testnet confidential USDT.** Stakes are the `USDTMock` token from [Zama's Sepolia token registry](https://docs.zama.org/protocol/protocol-apps/addresses/testnet/sepolia), and every payout is an encrypted transfer of the official `cUSDTMock` ERC-7984 wrapper (`0x4E7B06D78965594eB5EF5414c357ca21E1554491`), the same standard the bounty rewards are paid in. We checked its verified source: it is OpenZeppelin's `ERC7984ERC20Wrapper` with an owner denylist and pause switch, so `ImposterGame` works with it unchanged.
+
+
 - `ImposterGame` – rooms, FHE dealing, encrypted voting, KMS-verified reveal, settlement
 - `MockYieldVault` – ERC-4626 vault with an **accelerated testnet rate (0.5% per minute)**
 - `TestUSD` – 6-decimal test token with a public faucet
@@ -33,11 +36,11 @@ Payouts are sent as ERC-7984 confidential tokens (ctUSD). The game wraps the who
 
 The app has a **Yield source** switch on the Play and Wallet pages. Each choice is its own `ImposterGame` contract with its own rooms:
 
-| | Fast demo yield (tUSD) | Real Aave yield (LINK) |
+| | Fast demo yield (USDT → official cUSDT) | Real Aave yield (LINK) |
 | --- | --- | --- |
 | Where stakes go | `MockYieldVault`, which pays a fixed accelerated rate from its own reserve | Aave V3 Pool, through `AaveLinkVault` |
 | Yield | Simulated, large enough to see in a short round | Real Aave Sepolia interest; small over minutes, shown with 6 decimals |
-| Test tokens | Our TestUSD faucet | LINK6 faucet, which mints through Aave's public Sepolia faucet |
+| Test tokens | Public mint of Zama's registry USDTMock | LINK6 faucet, which mints through Aave's public Sepolia faucet |
 
 **Why LINK and not USDC:** Aave's Sepolia USDC, USDT and DAI are all over their supply caps (USDC: about 4.98 billion supplied against a 2 billion cap), so Aave refuses new deposits of them. LINK has no cap. `ImposterGame` pays in encrypted 64-bit 6-decimal amounts, so 18-decimal LINK goes through `Link6`.
 
@@ -59,6 +62,17 @@ If Aave does not have enough cash to pay back the stakes at the reveal, the reve
 | MockYieldVault | [0xAd06B5Ca0fB845b18C56Dba48094B4D2130A0f73](https://sepolia.etherscan.io/address/0xAd06B5Ca0fB845b18C56Dba48094B4D2130A0f73) |
 | ConfidentialTestUSD (ctUSD, ERC-7984) | [0x568b68F518a0D6E643b756F73B2f8F155e157adc](https://sepolia.etherscan.io/address/0x568b68F518a0D6E643b756F73B2f8F155e157adc) |
 
+Main game, official cUSDT (deployed at block 12301179):
+
+| Contract | Address |
+| --- | --- |
+| ImposterGame (cUSDT) | [0x61a8E61BD22c513036f9883244B66d8211E1f03f](https://sepolia.etherscan.io/address/0x61a8E61BD22c513036f9883244B66d8211E1f03f) |
+| MockYieldVault (USDT) | [0x99AA81613f845b1aAd8B04f91a8bd1a6b342Aa22](https://sepolia.etherscan.io/address/0x99AA81613f845b1aAd8B04f91a8bd1a6b342Aa22) |
+| USDTMock (Zama registry, stake) | [0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0](https://sepolia.etherscan.io/address/0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0) |
+| cUSDTMock (Zama registry, ERC-7984 payouts) | [0x4E7B06D78965594eB5EF5414c357ca21E1554491](https://sepolia.etherscan.io/address/0x4E7B06D78965594eB5EF5414c357ca21E1554491) |
+
+Full round on it: [settlement tx](https://sepolia.etherscan.io/tx/0x9cef7c398209450fa3d54b85508a06af6bcb242ec4d0b29b73377205b0708108) (crew won, each crew member 5.180344 cUSDT, imposter 5.0, decrypted by each player).
+
 Real-yield game (Aave V3, deployed at block 12300727):
 
 | Contract | Address |
@@ -71,7 +85,7 @@ Real-yield game (Aave V3, deployed at block 12300727):
 
 An earlier USDC version (`AaveYieldVault`, `ConfidentialAaveUSDC`, `ImposterGameAave` in `deployments/sepolia`) is deployed but unused, because Aave refuses USDC deposits.
 
-The tUSD game was deployed at block 12296430. All eight game contracts are source-verified on [Sourcify](https://sourcify.dev/server/v2/contract/11155111/0x7e2b974e002ce79A19981fff3b26Ee2Ac7131Cc0) (`node scripts/verify-sourcify.mjs`).
+The first game (our own tUSD/ctUSD tokens, deployed at block 12296430) is kept below for reference; the app no longer uses it. All eight game contracts are source-verified on [Sourcify](https://sourcify.dev/server/v2/contract/11155111/0x7e2b974e002ce79A19981fff3b26Ee2Ac7131Cc0) (`node scripts/verify-sourcify.mjs`).
 
 A full 4-player round has been run on Sepolia with the real relayer and KMS proof: [settlement transaction](https://sepolia.etherscan.io/tx/0x5046be12d65fa874472ceaaeb7d9b6e856471b0ccb792797b21e7b4c1cf602b6) (room 2: encrypted cards, encrypted votes, crew win, private ctUSD payouts).
 

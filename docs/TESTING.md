@@ -59,3 +59,12 @@ person with MetaMask can play a full real game in the browser.
 Contract tests: 27 passing, including 5 for the 18-decimal LINK path (`test/LinkGame.ts`), which check the exact decrypted payouts.
 
 The first try used Aave's USDC. It failed at `joinRoom` with Aave error 51 (supply cap exceeded) and left an empty room 1 in the unused USDC game.
+
+## Main game on Zama's official cUSDT
+
+`cd frontend && npm run e2e -- --cusdt`, 2026-12-09, room 1 of [ImposterGame (cUSDT)](https://sepolia.etherscan.io/address/0x61a8E61BD22c513036f9883244B66d8211E1f03f): **PASS**.
+
+- Stakes: 5 USDTMock each, from Zama's registry. Payouts: encrypted transfers of the official cUSDTMock.
+- Votes 0-0-3-1, crew won, `yieldPerWinner=180344` (simulated vault rate).
+- Decrypted cUSDT: imposter 5.0, crew 5.180344 each.
+- Settlement tx: [0x9cef7c39…08108](https://sepolia.etherscan.io/tx/0x9cef7c398209450fa3d54b85508a06af6bcb242ec4d0b29b73377205b0708108)
