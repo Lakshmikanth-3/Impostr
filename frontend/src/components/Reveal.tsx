@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Avatar } from "./Avatar";
 import type { Profile } from "../lib/profiles";
 import { wordAt } from "../lib/words";
-import { CSYM, ETHERSCAN } from "../lib/config";
+import { CSYM, ETHERSCAN, MODE } from "../lib/config";
 import { fmt } from "../lib/format";
 
 export type RevealData = {
@@ -63,7 +63,7 @@ export function Reveal({ d, onPlayAgain }: { d: RevealData; onPlayAgain?: () => 
             <div className="stack" style={{ gap: 4 }}>
               {d.players.map((p, i) => {
                 const won = d.crewWon ? i !== d.imposter : i === d.imposter;
-                return <div key={i} className="row" style={{ justifyContent: "space-between", borderBottom: "2px dashed currentColor", padding: "4px 0" }}><span>{p.name}{i === d.imposter ? " (imposter)" : ""}</span><b>{fmt(d.stake)} {won && d.yieldPerWinner > 0n ? `+ ${fmt(d.yieldPerWinner, 4)}` : ""} {CSYM}</b></div>;
+                return <div key={i} className="row" style={{ justifyContent: "space-between", borderBottom: "2px dashed currentColor", padding: "4px 0" }}><span>{p.name}{i === d.imposter ? " (imposter)" : ""}</span><b>{fmt(d.stake)} {won && d.yieldPerWinner > 0n ? `+ ${fmt(d.yieldPerWinner, MODE === "aave" ? 6 : 4)}` : ""} {CSYM}</b></div>;
               })}
               <span className="small">Every stake goes back. {winners > 1 ? "The 3 crew members split the yield." : "The imposter takes all the yield."} Paid as private {CSYM}: your balance stays encrypted.</span>
             </div>
