@@ -40,7 +40,7 @@ export function Leaderboard() {
   const prof = useProfiles(stats?.slice(0, 50).map((s) => s.address) ?? []);
   return (
     <div className="wrap stack" style={{ padding: "32px 24px", gap: 20 }}>
-      <span className="tag">LEADERBOARD</span>
+      <h1 className="tag">LEADERBOARD</h1>
       <ErrorBox error={err} onRetry={load} />
       {stats === undefined && !err && <span>Reading settled rounds from Sepolia…</span>}
       {stats?.length === 0 && (
@@ -69,7 +69,7 @@ export function Profile() {
   const me = useProfiles(w.address ? [w.address] : [])[w.address?.toLowerCase() ?? ""];
   const s = stats?.find((x) => x.address === w.address?.toLowerCase());
   return (
-    <NeedWallet>
+    <NeedWallet title="CONNECT YOUR WALLET TO SEE YOUR PROFILE">
       <div className="wrap stack" style={{ padding: "32px 24px", gap: 20 }}>
         <div className="panel row" style={{ gap: 20 }}>
           {me && <span className="avatar" style={{ width: 110, height: 110 }}><Avatar kind={me.kind} size="100%" /></span>}
@@ -101,9 +101,9 @@ export function WalletPage() {
   useEffect(() => { refresh(); }, [w.address]); // eslint-disable-line react-hooks/exhaustive-deps
   const run = async (fn: () => Promise<unknown>) => { setErr(undefined); try { await fn(); refresh(); } catch (e) { setErr(friendlyError(e)); setTx(null); } };
   return (
-    <NeedWallet>
+    <NeedWallet title="CONNECT YOUR WALLET TO SEE YOUR BALANCES">
       <div className="wrap stack" style={{ padding: "32px 24px", gap: 20 }}>
-        <span className="tag">MY WALLET</span>
+        <h1 className="tag">MY WALLET</h1>
         <div className="grid" style={{ "--min": "320px" } as React.CSSProperties}>
           <div className="panel stack" style={{ background: "var(--sky)" }}>
             <h2 style={{ fontSize: 28 }}>tUSD · TEST STAKE TOKEN</h2>

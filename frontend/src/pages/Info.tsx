@@ -8,7 +8,7 @@ const Page = ({ children }: { children: React.ReactNode }) => <div className="wr
 export function HowToPlay() {
   return (
     <Page>
-      <span className="tag">HOW TO PLAY</span>
+      <h1 className="tag">HOW TO PLAY</h1>
       <ol className="stack" style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {HOW_TO.map((h, i) => (
           <li key={i} className="panel row" style={{ flexWrap: "nowrap", gap: 16, boxShadow: "4px 4px 0 var(--ink)" }}>
@@ -36,7 +36,7 @@ export function HowToPlay() {
 export function Faq() {
   return (
     <Page>
-      <span className="tag">FAQ</span>
+      <h1 className="tag">FAQ</h1>
       <div className="stack" style={{ gap: 10 }}>{FAQ.map((f) => <details key={f.q} className="faq"><summary>{f.q}</summary><div>{f.a}</div></details>)}</div>
     </Page>
   );
@@ -45,7 +45,7 @@ export function Faq() {
 export function Privacy() {
   return (
     <Page>
-      <span className="tag">PRIVACY CENTER</span>
+      <h1 className="tag">PRIVACY CENTER</h1>
       <p style={{ margin: 0, fontSize: 22 }}>Fully Homomorphic Encryption (FHE) lets the game work on encrypted information without first exposing the secret. Here is exactly what is private and what is public.</p>
       <div className="grid" style={{ "--min": "300px" } as React.CSSProperties}>
         <div className="panel stack" style={{ background: "var(--lilac)", gap: 8 }}><h2 style={{ fontSize: 28 }}>PRIVATE</h2>
