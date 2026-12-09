@@ -17,10 +17,10 @@ const AAVE_ADDR = {
   vault: (env.VITE_AAVE_VAULT_ADDRESS ?? "") as Addr,
   cToken: (env.VITE_AAVE_CTOKEN_ADDRESS ?? "") as Addr,
 };
-export const AAVE_FAUCET = (env.VITE_AAVE_FAUCET_ADDRESS ?? "") as Addr;
 
 // Two games run side by side: "demo" pays yield from a test vault's reserve (fast and predictable),
-// "aave" lends the stakes to Aave V3 on Sepolia and pays the real interest it earns.
+// "aave" lends the stakes to Aave V3 on Sepolia and pays the real interest it earns. Its stake token is
+// LINK6: Aave's test LINK in 6-decimal units (Aave's Sepolia stablecoins are over their supply caps).
 // The choice is a plain preference (no secrets), kept in localStorage; switching reloads the page.
 export type YieldMode = "demo" | "aave";
 // Off unless VITE_AAVE_ENABLED=1: the Aave game only shows when its deposits are known to work.
@@ -31,9 +31,9 @@ export function setMode(m: YieldMode) { localStorage.setItem("yield-mode", m); l
 
 export const ADDR = MODE === "aave" ? AAVE_ADDR : DEMO_ADDR;
 /** Stake token and confidential payout token names for the current mode. */
-export const SYM = MODE === "aave" ? "USDC" : "tUSD";
-export const CSYM = MODE === "aave" ? "cUSDC" : "ctUSD";
-export const MODE_LABEL = MODE === "aave" ? "Real Aave yield (USDC)" : "Fast demo yield (tUSD)";
+export const SYM = MODE === "aave" ? "LINK" : "tUSD";
+export const CSYM = MODE === "aave" ? "cLINK" : "ctUSD";
+export const MODE_LABEL = MODE === "aave" ? "Real Aave yield (LINK)" : "Fast demo yield (tUSD)";
 
 export const RPC_URL: string = env.VITE_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
 // Optional relayer proxy; empty means the SDK talks to Zama's public Sepolia relayer directly.

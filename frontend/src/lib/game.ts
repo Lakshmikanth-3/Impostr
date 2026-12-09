@@ -2,7 +2,7 @@ import { Contract, type ContractTransactionResponse, type DeferredTopicFilter, t
 import GameAbi from "./abi/ImposterGame.json";
 import TokenAbi from "./abi/TestUSD.json";
 import CTokenAbi from "./abi/ConfidentialTestUSD.json";
-import { AAVE_FAUCET, ADDR, DEPLOY_BLOCK, MODE, SYM } from "./config";
+import { ADDR, DEPLOY_BLOCK, MODE, SYM } from "./config";
 import { readProvider } from "./wallet";
 // The FHE SDK (WASM) is large, so it loads only when a player first decrypts or votes.
 const getZama = async (addr: string) => (await import("./zama")).getZama(addr);
@@ -54,12 +54,8 @@ async function send(p: Promise<ContractTransactionResponse>, step?: TxStep) {
 
 export async function tokenBalance(addr: string): Promise<bigint> { return tokenRead().balanceOf(addr); }
 
-const AAVE_FAUCET_ABI = ["function mint(address token, address to, uint256 amount) returns (uint256)"];
-/** 1,000 test tokens: TestUSD's own faucet, or Aave's public Sepolia faucet for its test USDC. */
-export async function faucet(s: JsonRpcSigner, step?: TxStep) {
-  if (MODE === "aave") return send(call(new Contract(AAVE_FAUCET, AAVE_FAUCET_ABI, s), "mint", ADDR.token, await s.getAddress(), 1000_000000n), step);
-  return send(call(tokenW(s), "faucet"), step);
-}
+/** 1,000 test tokens from the stake token's own faucet (TestUSD, or LINK6 which mints through Aave's faucet). */
+export async function faucet(s: JsonRpcSigner, step?: TxStep) { return send(call(tokenW(s), "faucet"), step); }
 
 export async function ensureAllowance(s: JsonRpcSigner, amount: bigint, step?: TxStep) {
   const owner = await s.getAddress();
@@ -118,7 +114,7 @@ export async function finalizeReveal(s: JsonRpcSigner, id: bigint, step?: TxStep
   return send(call(gameW(s), "finalizeReveal", id, res.abiEncodedClearValues, res.decryptionProof), step);
 }
 
-/** Encrypted ctUSD / cUSDC balance handle; only the holder can decrypt it. */
+/** Encrypted ctUSD / cLINK balance handle; only the holder can decrypt it. */
 export async function decryptMyCtusd(s: JsonRpcSigner): Promise<bigint> {
   const addr = await s.getAddress();
   const handle: string = await new Contract(ADDR.cToken, CTokenAbi, readProvider).confidentialBalanceOf(addr);
