@@ -1,6 +1,7 @@
 // Full 4-player round on real Sepolia with the real Zama relayer and KMS.
 //   npm run e2e -- --check   free: only encrypts one input through the relayer
 //   npm run e2e              plays a round (spends test gas from your PRIVATE_KEY wallet)
+//   npm run e2e -- --aave    plays it in the real-yield game, with stakes lent to Aave V3
 // Player 1 is your deployer wallet; players 2-4 are throwaway test wallets it tops up with
 // a little Sepolia ETH. Their keys are kept in .e2e-wallets.json (git-ignored).
 import fs from "node:fs";
@@ -15,7 +16,9 @@ const here = new URL("..", import.meta.url);
 const dep = (name) => JSON.parse(fs.readFileSync(new URL(`../deployments/sepolia/${name}.json`, here), "utf8"));
 const RPC = process.env.SEPOLIA_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
 const provider = new JsonRpcProvider(RPC, 11155111, { staticNetwork: true });
-const G = dep("ImposterGame"), T = dep("TestUSD"), C = dep("ConfidentialTestUSD");
+const AAVE = process.argv.includes("--aave");
+const G = dep(AAVE ? "ImposterGameLink" : "ImposterGame"), T = dep(AAVE ? "Link6" : "TestUSD"), C = dep(AAVE ? "ConfidentialLink6" : "ConfidentialTestUSD");
+const CSYM = AAVE ? "cLINK" : "ctUSD";
 
 const chain = { ...sepolia, network: RPC };
 const zama = (signer) => {
@@ -71,7 +74,8 @@ const token = (w) => new Contract(T.address, T.abi, w);
 
 console.log("1. Tokens and approvals");
 for (const [i, p] of players.entries()) {
-  if ((await token(p).balanceOf(p.address)) < stake) await tx(`P${i + 1} faucet`, call(token(p), "faucet"));
+  if ((await token(p).balanceOf(p.address)) < stake)
+    await tx(`P${i + 1} faucet`, call(token(p), "faucet"));
   await tx(`P${i + 1} approve`, call(token(p), "approve", G.address, stake));
 }
 
@@ -110,12 +114,14 @@ const done = await tx("finalizeReveal", call(game(funder), "finalizeReveal", id,
 const room = await game(funder).getRoom(id);
 console.log("  imposter seat", Number(room.revealedImposter), "| votes", [...room.revealedVotes].map(Number).join("-"), "| crew won:", room.crewWon);
 
-console.log("7. Private ctUSD balances");
+const settled = done.logs.map((l) => { try { return game(funder).interface.parseLog(l); } catch { return null; } }).find((e) => e?.name === "Settled");
+if (settled) console.log("  Settled event:", Object.entries(settled.args.toObject()).map(([k, v]) => `${k}=${v}`).join(" "));
+console.log(`7. Private ${CSYM} balances (all rounds so far)`);
 const cToken = new Contract(C.address, C.abi, provider);
 for (const [i, p] of players.entries()) {
   const h = await cToken.confidentialBalanceOf(p.address);
   const out = await retry(`P${i + 1} balance`, () => sdks[i].decryption.decryptValues([{ encryptedValue: h, contractAddress: C.address }]));
-  console.log(`  P${i + 1}: ${formatUnits(out[h], 6)} ctUSD`);
+  console.log(`  P${i + 1}: ${formatUnits(out[h], 6)} ${CSYM}`);
 }
 console.log(`\nPASS. Room ${id}, settlement tx: https://sepolia.etherscan.io/tx/${done.hash}`);
 process.exit(0);
