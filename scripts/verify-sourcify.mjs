@@ -1,10 +1,11 @@
-// Verifies the Sepolia contracts on Sourcify (v2 API, no key needed): node scripts/verify-sourcify.mjs
+// Verifies the Sepolia contracts on Sourcify (v2 API, no key needed): node scripts/verify-sourcify.mjs [names...]
 import fs from "node:fs";
 const API = "https://sourcify.dev/server";
 const read = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-for (const name of ["TestUSD", "MockYieldVault", "ConfidentialTestUSD", "ImposterGame"]) {
+const names = process.argv.length > 2 ? process.argv.slice(2) : ["TestUSD", "MockYieldVault", "ConfidentialTestUSD", "ImposterGame", "AaveYieldVault", "ConfidentialAaveUSDC", "ImposterGameAave"];
+for (const name of names) {
   const d = read(`deployments/sepolia/${name}.json`);
   const meta = JSON.parse(d.metadata);
   const [path, contract] = Object.entries(meta.settings.compilationTarget)[0];
