@@ -1,5 +1,12 @@
 # PRD: Imposter Yield (Zama Season 5)
 
+> **Planning document, written before the build (Dec 8).** What shipped goes further in three places; see [PROJECT_REPORT.md](PROJECT_REPORT.md) and the [README](../README.md):
+> - **Payouts use Zama's official testnet cUSDT** from the Sepolia token registry, not our own ctUSD.
+> - **Real Aave V3 yield** is available as a second game (stakes in Aave's test LINK), next to the simulated-yield game.
+> - **Matchmaking:** "Find me a game" seats you in the fullest open room, or opens one.
+>
+> The frontend uses ethers and `@zama-fhe/sdk` rather than viem; live updates use polling.
+
 Dec 7, 2026 · @Lakshmikanth
 
 ## Overview
@@ -39,9 +46,9 @@ Online imposter games run on a server that knows who the imposter is. A public b
 ### Non-goals for the hackathon
 
 - Multiple rounds, multiple imposters, special roles.
-- Real Aave or Morpho yield (a mock ERC-4626 vault stands in on Sepolia).
+- ~~Real Aave or Morpho yield~~ (shipped anyway: an Aave V3 game, next to the simulated-yield vault).
 - Onchain chat. Clues are typed into the contract as short public strings; discussion happens off-chain.
-- Matchmaking, accounts or mainnet deployment.
+- Accounts or mainnet deployment. (Simple matchmaking shipped anyway.)
 
 ## Game rules and player flow
 
