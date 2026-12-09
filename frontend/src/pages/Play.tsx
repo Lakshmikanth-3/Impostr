@@ -4,7 +4,7 @@ import { Avatar, CHARACTER_NAMES, KINDS, type Kind } from "../components/Avatar"
 import { ErrorBox, TxStatus, useProfiles, type TxState } from "../components/ui";
 import { useWallet } from "../lib/wallet";
 import { isDeployed } from "../lib/config";
-import { createRoom, ensureAllowance, friendlyError, getRoom, joinRoom, myRoomIds, openRoomIds, tokenBalance, type Room } from "../lib/game";
+import { createRoom, ensureAllowance, friendlyError, getRoom, joinRoom, myRoomIds, openRoomIds, quickMatch, tokenBalance, type Room } from "../lib/game";
 import { fmt, toUnits } from "../lib/format";
 import { NAME_RE, profilesOnline, saveProfile } from "../lib/profiles";
 
@@ -55,7 +55,7 @@ function PlayerSetup() {
 
   return (
     <div className="panel stack" style={{ background: "var(--lilac)" }}>
-      <span className="tag">YOUR PLAYER</span>
+      <h2 className="tag">YOUR PLAYER</h2>
       <div className="row"><label htmlFor="nm">Name</label><input id="nm" value={name} maxLength={16} onChange={(e) => setName(e.target.value)} placeholder="2–16 characters" /></div>
       <div className="grid" style={{ "--min": "90px", gap: 10 } as React.CSSProperties} role="radiogroup" aria-label="Character">
         {KINDS.map((k) => (
@@ -68,6 +68,34 @@ function PlayerSetup() {
       <span className="small">Just for looks: your character never changes your chances. Saving asks your wallet to sign a message (free, no transaction).</span>
       {!profilesOnline() && <span className="small"><b>Profile storage is offline</b>, so everyone sees the character picked from your address: {me?.name}.</span>}
       <div className="row"><button className="btn" disabled={busy || !profilesOnline() || !NAME_RE.test(name.trim())} onClick={save}>{busy ? "Signing…" : "Save player"}</button>{saved && <b>Saved ✓</b>}</div>
+      <ErrorBox error={err} />
+    </div>
+  );
+}
+
+function QuickMatch() {
+  const w = useWallet();
+  const nav = useNavigate();
+  const [stake, setStake] = useState("10");
+  const [tx, setTx] = useState<TxState>(null);
+  const [err, setErr] = useState<string>();
+  const go = async () => {
+    setErr(undefined);
+    try {
+      const s = await w.getSigner();
+      const amt = toUnits(stake);
+      if ((await tokenBalance(w.address!)) < amt) throw new Error("Not enough tUSD. Get free test tokens on your Wallet page first.");
+      const id = await quickMatch(s, amt, (label) => (st, h) => setTx({ s: st, hash: h, label }));
+      nav(`/room/${id}`);
+    } catch (e) { setErr(friendlyError(e)); setTx(null); }
+  };
+  return (
+    <div className="panel stack" style={{ background: "var(--butter)" }}>
+      <h2 className="tag">QUICK MATCH</h2>
+      <span>Play with anyone, anywhere. We seat you in the fullest open room at your stake, so the game starts sooner. If there isn't one, we open a new room for others to find.</span>
+      <div className="row">{PRESETS.map((p) => <button key={p} className={"btn " + (stake === p ? "" : "ghost")} onClick={() => setStake(p)}>{p} tUSD</button>)}</div>
+      <div><button className="btn" onClick={go} disabled={!!tx && tx.s !== "done"}>Find me a game</button></div>
+      <TxStatus tx={tx} />
       <ErrorBox error={err} />
     </div>
   );
@@ -98,12 +126,12 @@ function CreateRoom() {
 
   return (
     <div className="panel stack" style={{ background: "var(--sky)" }}>
-      <span className="tag">CREATE A ROOM</span>
+      <h2 className="tag">CREATE A ROOM · PLAY WITH FRIENDS</h2>
       <span>Everyone at the table puts in the same stake. You get it back when the game ends.</span>
       <div className="row">{PRESETS.map((p) => <button key={p} className={"btn " + (stake === p ? "" : "ghost")} onClick={() => setStake(p)}>{p} tUSD</button>)}
         <input aria-label="Custom stake" style={{ width: 110 }} value={stake} onChange={(e) => setStake(e.target.value.replace(/[^0-9.]/g, ""))} /></div>
       <span className="small">Your tUSD: <b>{bal === undefined ? "…" : fmt(bal)}</b> · <Link to="/wallet">get test tokens</Link></span>
-      <span className="small">Three steps in your wallet: approve tUSD → create the room → take your seat.</span>
+      <span className="small">Three steps in your wallet: approve tUSD → create the room → take your seat. Then send your friends the room link from the lobby.</span>
       <div><button className="btn" onClick={go} disabled={!!tx && tx.s !== "done"}>Create room</button></div>
       <TxStatus tx={tx} />
       <ErrorBox error={err} />
@@ -131,16 +159,21 @@ function JoinRoom() {
     setOpen(await Promise.all(o.map(getRoom)));
     setMine(await Promise.all(m.slice(0, 10).map(getRoom)));
   }, [w.address]);
-  useEffect(() => { load().catch(() => { setOpen([]); setMine([]); }); }, [load]);
+  useEffect(() => {
+    const run = () => load().catch(() => { setOpen((o) => o ?? []); setMine((m) => m ?? []); });
+    run();
+    const t = setInterval(run, 10000); // new rooms from players anywhere show up without a reload
+    return () => clearInterval(t);
+  }, [load]);
 
   return (
     <div className="panel stack" style={{ background: "var(--mint)" }}>
-      <span className="tag">JOIN A ROOM</span>
+      <h2 className="tag">JOIN A ROOM</h2>
       <form className="row" onSubmit={(e) => { e.preventDefault(); if (/^\d+$/.test(id)) nav(`/room/${id}`); }}>
         <label htmlFor="rid">Room number</label><input id="rid" inputMode="numeric" style={{ width: 120 }} value={id} onChange={(e) => setId(e.target.value.replace(/\D/g, ""))} />
         <button className="btn" disabled={!id}>Open room</button>
       </form>
-      <b>Open rooms</b>
+      <b>Open rooms <span className="small muted">(updates every 10 s)</span></b>
       {open === undefined ? <span>Loading…</span> : open.length ? open.map((r) => <RoomRow key={r.id.toString()} r={r} />) : <span className="small">No open rooms right now. Create one and share the room number.</span>}
       <b>My games</b>
       {mine === undefined ? <span>Loading…</span> : mine.length ? mine.map((r) => <RoomRow key={r.id.toString()} r={r} />) : <span className="small">You haven't joined any rooms yet.</span>}
@@ -153,6 +186,7 @@ export function Play() {
     <NeedWallet>
       <div className="wrap stack" style={{ padding: "32px 24px", gap: 24 }}>
         <PlayerSetup />
+        <QuickMatch />
         <div className="grid" style={{ "--min": "420px" } as React.CSSProperties}><CreateRoom /><JoinRoom /></div>
       </div>
     </NeedWallet>

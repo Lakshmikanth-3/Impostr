@@ -150,6 +150,27 @@ export async function openRoomIds(limit = 12): Promise<bigint[]> {
   return rooms.filter((r) => r.phase === "Lobby" && r.lobbyDeadline * 1000 > Date.now()).slice(0, limit).map((r) => r.id);
 }
 
+/**
+ * Quick match: seats the player in the fullest open room with this stake (so games start
+ * sooner), or opens a new room if none fits. Rooms closing within 2 minutes are skipped.
+ */
+export async function quickMatch(s: JsonRpcSigner, stake: bigint, step?: (label: string) => TxStep): Promise<bigint> {
+  const me = (await s.getAddress()).toLowerCase();
+  const rooms = await Promise.all((await openRoomIds(30)).map(getRoom));
+  const soon = Date.now() / 1000 + 120;
+  const fit = rooms
+    .filter((r) => r.stake === stake && r.joined < 4 && r.lobbyDeadline > soon && !r.players.some((p) => p.toLowerCase() === me))
+    .sort((a, b) => b.joined - a.joined || Number(a.id - b.id))[0];
+  await ensureAllowance(s, stake, step?.("Approve tUSD"));
+  if (fit) {
+    await joinRoom(s, fit.id, step?.(`Join room #${fit.id}`));
+    return fit.id;
+  }
+  const id = await createRoom(s, stake, step?.("Open a new room"));
+  await joinRoom(s, id, step?.("Take your seat"));
+  return id;
+}
+
 export type Settled = { roomId: bigint; imposterSeat: number; wordIndex: number; crewWon: boolean; yieldPerWinner: bigint; tx: string };
 export async function settledRounds(): Promise<Settled[]> {
   const g = gameRead();
