@@ -51,6 +51,24 @@ If Aave does not have enough cash to pay back the stakes at the reveal, the reve
 - **Live app:** https://imposter-yield.vercel.app
 - **Demo without a wallet:** open the app and choose **Try demo** (clearly labelled as simulated)
 
+### Test a full round alone (for judges)
+
+A round needs 4 players. If you don't have 3 friends at hand, fill the other seats with bot wallets that play through real Sepolia transactions, real encryption and real encrypted votes:
+
+1. In the app, connect MetaMask on Sepolia, open **My wallet** and press **Get 1,000 test USDT**. You need a little Sepolia ETH for gas, for example from [Google's Sepolia faucet](https://cloud.google.com/application/web3/faucet/ethereum/sepolia).
+2. Under **Play with friends**, create a room and note its number from the room page.
+3. On your computer (Node 20+):
+   ```bash
+   git clone https://github.com/Lakshmikanth-3/Impostr && cd Impostr && npm install
+   npx hardhat vars set PRIVATE_KEY   # a testnet-only wallet with about 0.05 Sepolia ETH; it funds the 3 bots
+   cd frontend && npm install
+   npm run e2e -- --cusdt             # once: creates the 3 bot wallets, funds them and checks a full round
+   npm run bots -- <room number>      # the bots join your room and play
+   ```
+4. Back in the browser, give your clue, vote, and press **Verify the result**. The bots give clues on their turn, seal random encrypted votes, and finish the reveal if you don't.
+
+Add `--aave` to both commands to play the Aave LINK game (switch the app's **Yield source** too). The bots only ever see their own cards.
+
 ![Four players around the table](docs/assets/table-render.jpg)
 
 ## Sepolia deployment
