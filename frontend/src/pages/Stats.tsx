@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
-import { ErrorBox, TxStatus, useProfiles, type TxState } from "../components/ui";
+import { ErrorBox, ModeSwitch, TxStatus, useProfiles, type TxState } from "../components/ui";
 import { NeedWallet } from "./Play";
 import { useWallet } from "../lib/wallet";
 import { decryptMyCtusd, faucet, friendlyError, getRoom, settledRounds, tokenBalance } from "../lib/game";
@@ -105,6 +105,7 @@ export function WalletPage() {
     <NeedWallet title="CONNECT YOUR WALLET TO SEE YOUR BALANCES">
       <div className="wrap stack" style={{ padding: "32px 24px", gap: 20 }}>
         <h1 className="tag">MY WALLET</h1>
+        <ModeSwitch />
         <div className="grid" style={{ "--min": "320px" } as React.CSSProperties}>
           <div className="panel stack" style={{ background: "var(--sky)" }}>
             <h2 style={{ fontSize: 28 }}>{SYM} · TEST STAKE TOKEN</h2>

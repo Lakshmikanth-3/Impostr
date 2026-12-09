@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Avatar, CHARACTER_NAMES, KINDS, type Kind } from "../components/Avatar";
-import { ErrorBox, TxStatus, useProfiles, type TxState } from "../components/ui";
+import { ErrorBox, ModeSwitch, TxStatus, useProfiles, type TxState } from "../components/ui";
 import { useWallet } from "../lib/wallet";
 import { SYM, isDeployed } from "../lib/config";
 import { createRoom, ensureAllowance, friendlyError, getRoom, joinRoom, myRoomIds, openRoomIds, quickMatch, tokenBalance, type Room } from "../lib/game";
@@ -185,6 +185,7 @@ export function Play() {
   return (
     <NeedWallet>
       <div className="wrap stack" style={{ padding: "32px 24px", gap: 24 }}>
+        <ModeSwitch />
         <PlayerSetup />
         <QuickMatch />
         <div className="grid" style={{ "--min": "420px" } as React.CSSProperties}><CreateRoom /><JoinRoom /></div>
