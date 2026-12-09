@@ -34,3 +34,15 @@ instead of opening MetaMask, and the menu showed a scrollbar on phones.
 
 **Not covered by these suites:** wallet pop-ups (connect, approve, sign) on the website. They need a
 person with MetaMask and are tested by playing a round in the browser.
+
+## 4. Re-test after fixes, 2026-12-09 (Claude in Chrome)
+
+12 of 14 fixes passed, 1 needed a wallet. One critical bug was found: the clue check rejected every
+word containing the letter "s" (a lost regex escape). Fixed, and checked against 9 clue cases
+(tasty, wings, octopus, sun, castle tower, abc123, the secret word, "x y", it's). No regressions.
+
+## 5. Playing a real room alone
+
+`cd frontend && npm run bots -- <roomId>` sends the 3 funded test wallets into a real Sepolia room.
+They join, give a clue on their turn, cast a random encrypted vote and finish the reveal, so one
+person with MetaMask can play a full real game in the browser.
