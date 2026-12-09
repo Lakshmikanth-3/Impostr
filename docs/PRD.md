@@ -1,6 +1,6 @@
 # PRD: Imposter Yield (Zama Season 5)
 
-> **Planning document, written before the build (Dec 8).** What shipped goes further in three places; see [PROJECT_REPORT.md](PROJECT_REPORT.md) and the [README](../README.md):
+> **Planning document, written before the build (Dec 7).** What shipped goes further in three places; see [PROJECT_REPORT.md](PROJECT_REPORT.md) and the [README](../README.md):
 > - **Payouts use Zama's official testnet cUSDT** from the Sepolia token registry, not our own ctUSD.
 > - **Real Aave V3 yield** is available as a second game (stakes in Aave's test LINK), next to the simulated-yield game.
 > - **Matchmaking:** "Find me a game" seats you in the fullest open room, or opens one.
