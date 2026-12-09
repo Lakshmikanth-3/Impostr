@@ -55,7 +55,7 @@ export function PlayerTag({ p, size = 40 }: { p?: Profile; size?: number }) {
   );
 }
 
-/** Picks which of the two games you play: the fast tUSD game or the real Aave USDC game. */
+/** Picks which of the two games you play: the fast tUSD game or the real Aave LINK game. */
 export function ModeSwitch() {
   if (!AAVE_AVAILABLE) return null;
   const opt = (m: "demo" | "aave", label: string) => (
@@ -64,9 +64,9 @@ export function ModeSwitch() {
   return (
     <div className="panel stack" style={{ gap: 8 }}>
       <b>YIELD SOURCE</b>
-      <div className="row" role="group" aria-label="Yield source">{opt("demo", "Fast demo yield (tUSD)")}{opt("aave", "Real Aave yield (USDC)")}</div>
+      <div className="row" role="group" aria-label="Yield source">{opt("demo", "Fast demo yield (tUSD)")}{opt("aave", "Real Aave yield (LINK)")}</div>
       <span className="small">{MODE === "aave"
-        ? "Stakes are lent to Aave V3 on Sepolia and the winners share the real interest they earn. It is small over a short round, so payouts show 6 decimals. If Aave is short of cash at the reveal, the payout waits: nothing is lost and you can verify the result again later. Test USDC comes from Aave's public faucet."
+        ? "Stakes are lent to Aave V3 on Sepolia and the winners share the real interest they earn. It is small over a short round, so payouts show 6 decimals. If Aave is short of cash at the reveal, the payout waits: nothing is lost and you can verify the result again later. The stake is Aave's test LINK, because Aave's Sepolia stablecoins are full (over their supply caps). The faucet mints it from Aave's public faucet."
         : "Stakes go into a test vault that pays a fixed simulated rate from its own reserve, so every round shows a visible yield. Test tUSD comes from our faucet."}
         {" "}Each mode is its own game contract with its own rooms.</span>
     </div>
