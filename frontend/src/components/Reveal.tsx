@@ -11,11 +11,14 @@ export type RevealData = {
   stake: bigint; yieldPerWinner: bigint; tx?: string; me?: number; simulated?: boolean;
 };
 
+const DEMO_BEATS = ["The votes are in", "Result (simulated)", "Vote totals", "The imposter is…", "The secret word", "Winner", "Rewards", "Done"];
+
 const BEATS = ["The votes are in", "Result verified", "Vote totals", "The imposter is…", "The secret word", "Winner", "Rewards", "Settlement"];
 const COLORS = ["#F5B8CB", "#9FD3F2", "#FCE9A6", "#CDB0E0", "#F8C6A5", "#FFFDF7", "#6D4AE0"];
 
 /** Plays only on data the contract has already verified (phase Settled), or on clearly labelled demo data. */
-export function Reveal({ d }: { d: RevealData }) {
+export function Reveal({ d, onPlayAgain }: { d: RevealData; onPlayAgain?: () => void }) {
+  const beats = d.simulated ? DEMO_BEATS : BEATS;
   const reduced = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [beat, setBeat] = useState(reduced ? BEATS.length : 0);
   useEffect(() => {
@@ -32,7 +35,7 @@ export function Reveal({ d }: { d: RevealData }) {
   return (
     <div className="stack" style={{ gap: 20 }}>
       <ol className="row" style={{ listStyle: "none", margin: 0, padding: 0, gap: 6 }} aria-label="Reveal progress">
-        {BEATS.map((b, i) => <li key={b} className="chip" style={{ background: i < beat ? "var(--mint)" : "var(--paper)", opacity: i <= beat ? 1 : 0.45, fontSize: 14 }}>{i + 1}. {b}</li>)}
+        {beats.map((b, i) => <li key={b} className="chip" style={{ background: i < beat ? "var(--mint)" : "var(--paper)", opacity: i <= beat ? 1 : 0.45, fontSize: 14 }}>{i + 1}. {b}</li>)}
       </ol>
       {beat >= 1 && <div className="chip pop" style={{ background: "var(--mint)", alignSelf: "flex-start" }}>{d.simulated ? "✓ Demo result (simulated, no proof)" : "✓ Decryption proof checked on-chain by the contract"}</div>}
       {beat >= 2 && (
@@ -62,12 +65,12 @@ export function Reveal({ d }: { d: RevealData }) {
                 const won = d.crewWon ? i !== d.imposter : i === d.imposter;
                 return <div key={i} className="row" style={{ justifyContent: "space-between", borderBottom: "2px dashed currentColor", padding: "4px 0" }}><span>{p.name}{i === d.imposter ? " (imposter)" : ""}</span><b>{fmt(d.stake)} {won && d.yieldPerWinner > 0n ? `+ ${fmt(d.yieldPerWinner, 4)}` : ""} ctUSD</b></div>;
               })}
-              <span className="small">Every stake goes back. The yield is split between {winners} winner{winners > 1 ? "s" : ""}. Paid as private ctUSD: your balance stays encrypted.</span>
+              <span className="small">Every stake goes back. {winners > 1 ? "The 3 crew members split the yield." : "The imposter takes all the yield."} Paid as private ctUSD: your balance stays encrypted.</span>
             </div>
           )}
           {beat >= 7 && (
             <div className="row">
-              <Link className="btn" to={d.simulated ? "/demo" : "/play"} reloadDocument={d.simulated}>Play again</Link>
+              {onPlayAgain ? <button className="btn" onClick={onPlayAgain}>Play again</button> : <Link className="btn" to="/play">Play again</Link>}
               {d.tx && <a className="btn ghost" href={`${ETHERSCAN}/tx/${d.tx}`} target="_blank" rel="noreferrer">Settlement tx on Etherscan</a>}
             </div>
           )}

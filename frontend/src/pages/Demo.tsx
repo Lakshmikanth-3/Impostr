@@ -16,11 +16,28 @@ const VAGUE = ["round", "big", "warm", "classic", "popular", "fun"];
 const BOTS: Kind[] = ["hacker", "pirate", "alien"];
 const rnd = (n: number) => Math.floor(Math.random() * n);
 
+const shuffle = <T,>(a: T[]) => a.map((v) => [Math.random(), v] as const).sort((x, y) => x[0] - y[0]).map(([, v]) => v);
+
+/** One word, letters only, and never the secret word itself. Returns an error message or "". */
+export function clueError(clue: string, secret?: string) {
+  const c = clue.trim();
+  if (!c) return "";
+  if (/s/.test(c)) return "One word only, no spaces.";
+  if (!/^[A-Za-z][A-Za-z'-]*$/.test(c)) return "Letters only.";
+  if (secret && c.toUpperCase().includes(secret.toUpperCase())) return "You can't say the secret word!";
+  return "";
+}
+
 export function Demo() {
+  const [round, setRound] = useState(0);
+  return <DemoRound key={round} onPlayAgain={() => { setRound((r) => r + 1); window.scrollTo(0, 0); }} />;
+}
+
+function DemoRound({ onPlayAgain }: { onPlayAgain: () => void }) {
   const setup = useMemo(() => {
     const keys = Object.keys(DEMO_CLUES);
     const word = keys[rnd(keys.length)];
-    return { word, wordIndex: WORDS.indexOf(word as (typeof WORDS)[number]), imposter: rnd(4), vague: VAGUE[rnd(VAGUE.length)] };
+    return { word, wordIndex: WORDS.indexOf(word as (typeof WORDS)[number]), imposter: rnd(4), vague: VAGUE[rnd(VAGUE.length)], pool: shuffle(DEMO_CLUES[word]) };
   }, []);
   const players: Profile[] = [{ address: "you", name: "You", kind: "detective", verified: false }, ...BOTS.map((k, i) => ({ address: `bot${i}`, name: CHARACTER_NAMES[k], kind: k, verified: false }))];
   const [stage, setStage] = useState<"lobby" | "card" | "clues" | "vote" | "reveal">("lobby");
@@ -28,6 +45,7 @@ export function Demo() {
   const [cardOpen, setCardOpen] = useState(false);
   const [clues, setClues] = useState<string[]>([]);
   const [myClue, setMyClue] = useState("");
+  const clueErr = clueError(myClue, setup.imposter === 0 ? undefined : setup.word);
   const [pick, setPick] = useState<number>();
   const [votes, setVotes] = useState<number[]>();
 
@@ -43,8 +61,7 @@ export function Demo() {
     if (stage !== "clues" || clues.length === 0 || clues.length >= 4) return;
     const seat = clues.length;
     const t = setTimeout(() => {
-      const pool = DEMO_CLUES[setup.word];
-      setClues((c) => [...c, seat === setup.imposter ? setup.vague : pool[seat]]);
+      setClues((c) => [...c, seat === setup.imposter ? setup.vague : setup.pool[seat]]);
     }, 1200);
     return () => clearTimeout(t);
   }, [stage, clues, setup]);
@@ -68,7 +85,7 @@ export function Demo() {
 
   return (
     <div className="wrap stack" style={{ padding: "28px 24px", gap: 24 }}>
-      <div className="row" style={{ justifyContent: "space-between" }}><span className="tag">PRACTICE ROUND</span><span className="chip" style={{ background: "var(--butter)" }}>Bots · no wallet · nothing is real</span></div>
+      <div className="row" style={{ justifyContent: "space-between" }}><h1 className="tag">PRACTICE ROUND</h1><span className="chip" style={{ background: "var(--butter)" }}>Bots · no wallet · nothing is real</span></div>
       <div className="grid" style={{ "--min": "150px" } as React.CSSProperties}>
         {players.map((p, i) => i < seated ? (
           <div key={i} className={"seat pop" + (stage === "clues" && clues.length === i ? " turn" : "")}>
@@ -92,9 +109,10 @@ export function Demo() {
             {!cardOpen && <div><button className="btn" onClick={() => setCardOpen(true)}>Reveal my card</button></div>}
             {cardOpen && stage === "card" && <div><button className="btn" onClick={() => setStage("clues")}>Continue to clues</button></div>}
             {stage === "clues" && clues.length === 0 && (
-              <form className="row" onSubmit={(e) => { e.preventDefault(); if (myClue.trim()) setClues([myClue.trim().slice(0, 24)]); }}>
+              <form className="row" onSubmit={(e) => { e.preventDefault(); if (myClue.trim() && !clueErr) setClues([myClue.trim()]); }}>
                 <label htmlFor="dc">Your clue</label><input id="dc" value={myClue} maxLength={24} onChange={(e) => setMyClue(e.target.value)} placeholder="One word" autoFocus />
-                <button className="btn" disabled={!myClue.trim()}>Submit clue</button>
+                <button className="btn" disabled={!myClue.trim() || !!clueErr}>Submit clue</button>
+                {clueErr && <b role="alert" style={{ color: "#C4262C", flexBasis: "100%" }}>{clueErr}</b>}
               </form>
             )}
             {stage === "vote" && (
@@ -110,8 +128,8 @@ export function Demo() {
 
       {stage === "reveal" && votes && (
         <section className="panel">
-          <Reveal d={{ players, imposter: setup.imposter, word: setup.wordIndex, votes, crewWon, stake: 10_000_000n, yieldPerWinner: crewWon ? 333_333n : 1_000_000n, me: 0, simulated: true }} />
-          <p className="small">Demo numbers are made up: a 10 tUSD stake and 1.00 tUSD of yield. <Link to="/play">Play a real round on Sepolia →</Link></p>
+          <Reveal d={{ players, imposter: setup.imposter, word: setup.wordIndex, votes, crewWon, stake: 10_000_000n, yieldPerWinner: crewWon ? 333_333n : 1_000_000n, me: 0, simulated: true }} onPlayAgain={onPlayAgain} />
+          <p className="small">Demo numbers are made up: a 10 tUSD stake and 1.00 tUSD of yield, paid out as ctUSD. <Link to="/play">Play a real round on Sepolia →</Link></p>
         </section>
       )}
     </div>
