@@ -4,6 +4,7 @@ import { Avatar } from "../components/Avatar";
 import { ErrorBox, TxStatus, useProfiles, type TxState } from "../components/ui";
 import { Reveal } from "../components/Reveal";
 import { NeedWallet } from "./Play";
+import { clueError } from "./Demo";
 import { useWallet } from "../lib/wallet";
 import { cancelRoom, decryptMyCard, ensureAllowance, finalizeReveal, friendlyError, gameRead, getRoom, joinRoom, queryAll, requestReveal, seatOf, skipClue, submitClue, vote, type Room as R, type TxStep } from "../lib/game";
 import { fallbackProfile, type Profile } from "../lib/profiles";
@@ -141,7 +142,9 @@ export function Room() {
               {room.phase === "Clues" && me === room.clueTurn && (
                 <form className="row" onSubmit={(e) => { e.preventDefault(); act.run("Submit clue", async (st) => submitClue(await sign(), id, clue.trim(), st)).then(() => setClue("")); }}>
                   <label htmlFor="clue">Your clue</label><input id="clue" value={clue} maxLength={24} onChange={(e) => setClue(e.target.value)} placeholder="One word" />
-                  <button className="btn" disabled={act.busy || !clue.trim() || new TextEncoder().encode(clue.trim()).length > 24}>Submit clue</button>
+                  <button className="btn" disabled={act.busy || !clue.trim() || !!clueError(clue) || new TextEncoder().encode(clue.trim()).length > 24}>Submit clue</button>
+                  {clueError(clue) && <b role="alert" style={{ color: "#C4262C", flexBasis: "100%" }}>{clueError(clue)}</b>}
+                  <span className="small" style={{ flexBasis: "100%" }}>One word. Don't say the secret word itself.</span>
                 </form>
               )}
               {room.phase === "Clues" && now >= room.clueDeadline && <button className="btn ghost" disabled={act.busy} onClick={() => act.run("Skip missing clues", async (st) => skipClue(await sign(), id, st))}>Time's up: skip missing clues</button>}
