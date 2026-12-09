@@ -6,9 +6,10 @@
   "scripts": {
     "compile": "cross-env TS_NODE_TRANSPILE_ONLY=true hardhat compile",
     "test": "hardhat test",
-    "deploy:sepolia": "hardhat deploy --network sepolia",
+    "deploy:sepolia": "hardhat deploy --network sepolia --tags ImposterGame",
     "export-abi": "node scripts/export-abi.mjs",
-    "frontend": "npm --prefix frontend run dev"
+    "frontend": "npm --prefix frontend run dev",
+    "deploy:aave": "hardhat deploy --network sepolia --tags AaveGame"
   },
   "dependencies": {
     "@fhevm/mock-utils": "^0.4.2",

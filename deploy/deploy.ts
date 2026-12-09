@@ -48,3 +48,4 @@ const func: DeployFunction = async function (hre: HardhatRuntimeEnvironment) {
 };
 export default func;
 func.tags = ["ImposterGame"];
+// The tUSD game. `npm run deploy:sepolia` runs only this one; the Aave game has its own tag.
