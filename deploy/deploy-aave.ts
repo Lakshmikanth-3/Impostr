@@ -5,10 +5,12 @@ import { HardhatRuntimeEnvironment } from "hardhat/types";
 
 // Real-yield game: the same ImposterGame contract, with stakes lent to Aave V3 on Sepolia.
 // Run with: npx hardhat deploy --network sepolia --tags AaveGame
-// Addresses from Aave's Sepolia address book (V3 Pool, test USDC and its aToken).
+// Aave's Sepolia USDC, USDT and DAI are over their supply caps, so the stakes are Aave's test LINK,
+// used through Link6 (6-decimal units) because ImposterGame pays in encrypted 64-bit 6-decimal amounts.
+// Addresses from Aave's Sepolia address book (V3 Pool, test LINK, its aToken and the faucet).
 const AAVE_POOL = "0x6Ae43d3271ff6888e7Fc43Fd7321a503ff738951";
-const AAVE_USDC = "0x94a9D9AC8a22534E3FaCa9F4e7F2E2cf85d5E4C8";
-const AAVE_AUSDC = "0x16dA4541aD1807f4443d92D26044C1147406EB80";
+const AAVE_LINK = "0xf8Fb3713D459D7C1018BD0A49D19b4C44290EBE5";
+const AAVE_ALINK = "0x3FfAf50D4F4E96eB78f2407c090b72e86eCaed24";
 const AAVE_FAUCET = "0xC959483DBa39aa9E78757139af0e9a2EDEb3f42D";
 
 const func: DeployFunction = async function (hre: HardhatRuntimeEnvironment) {
@@ -18,12 +20,13 @@ const func: DeployFunction = async function (hre: HardhatRuntimeEnvironment) {
   const { deploy } = hre.deployments;
   console.log(`Deploying the Aave real-yield game from ${deployer}`);
 
-  const vault = await deploy("AaveYieldVault", { from: deployer, args: [AAVE_USDC, AAVE_POOL, AAVE_AUSDC], log: true });
-  const cToken = await deploy("ConfidentialAaveUSDC", { from: deployer, args: [AAVE_USDC], log: true });
-  const game = await deploy("ImposterGameAave", {
+  const link6 = await deploy("Link6", { from: deployer, args: [AAVE_LINK, AAVE_FAUCET], log: true });
+  const vault = await deploy("AaveLinkVault", { from: deployer, args: [link6.address, AAVE_POOL, AAVE_ALINK], log: true });
+  const cToken = await deploy("ConfidentialLink6", { from: deployer, args: [link6.address], log: true });
+  const game = await deploy("ImposterGameLink", {
     contract: "ImposterGame",
     from: deployer,
-    args: [AAVE_USDC, vault.address, cToken.address, deployer],
+    args: [link6.address, vault.address, cToken.address, deployer],
     log: true,
   });
 
@@ -32,10 +35,9 @@ const func: DeployFunction = async function (hre: HardhatRuntimeEnvironment) {
   const keep = (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "").split(/\r?\n/).filter((l) => l && !l.startsWith("VITE_AAVE_"));
   keep.push(
     `VITE_AAVE_GAME_ADDRESS=${game.address}`,
-    `VITE_AAVE_TOKEN_ADDRESS=${AAVE_USDC}`,
+    `VITE_AAVE_TOKEN_ADDRESS=${link6.address}`,
     `VITE_AAVE_VAULT_ADDRESS=${vault.address}`,
     `VITE_AAVE_CTOKEN_ADDRESS=${cToken.address}`,
-    `VITE_AAVE_FAUCET_ADDRESS=${AAVE_FAUCET}`,
     `VITE_AAVE_DEPLOY_BLOCK=${game.receipt?.blockNumber ?? 0}`,
   );
   fs.writeFileSync(file, keep.join("\n") + "\n");
