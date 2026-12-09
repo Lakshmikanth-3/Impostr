@@ -85,7 +85,7 @@ Real-yield game (Aave V3, deployed at block 12300727):
 
 An earlier USDC version (`AaveYieldVault`, `ConfidentialAaveUSDC`, `ImposterGameAave` in `deployments/sepolia`) is deployed but unused, because Aave refuses USDC deposits.
 
-The first game (our own tUSD/ctUSD tokens, deployed at block 12296430) is kept below for reference; the app no longer uses it. All eight game contracts are source-verified on [Sourcify](https://sourcify.dev/server/v2/contract/11155111/0x7e2b974e002ce79A19981fff3b26Ee2Ac7131Cc0) (`node scripts/verify-sourcify.mjs`).
+The first game (our own tUSD/ctUSD tokens, deployed at block 12296430) is the first table above, kept for reference; the app no longer uses it. All ten of our contracts are source-verified on [Sourcify](https://sourcify.dev/server/v2/contract/11155111/0x7e2b974e002ce79A19981fff3b26Ee2Ac7131Cc0) (`node scripts/verify-sourcify.mjs`).
 
 A full 4-player round has been run on Sepolia with the real relayer and KMS proof: [settlement transaction](https://sepolia.etherscan.io/tx/0x5046be12d65fa874472ceaaeb7d9b6e856471b0ccb792797b21e7b4c1cf602b6) (room 2: encrypted cards, encrypted votes, crew win, private ctUSD payouts).
 
