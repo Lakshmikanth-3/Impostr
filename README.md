@@ -25,18 +25,21 @@ Payouts are sent as ERC-7984 confidential tokens (ctUSD). The game wraps the who
 - `MockYieldVault` – ERC-4626 vault with an **accelerated testnet rate (0.5% per minute)**
 - `TestUSD` – 6-decimal test token with a public faucet
 - `ConfidentialTestUSD` – ERC-7984 wrapper of TestUSD (OpenZeppelin Confidential Contracts); all payouts are in ctUSD
-- `AaveYieldVault` – ERC-4626 vault that lends stakes to **Aave V3 on Sepolia**; its assets are its aUSDC balance, so the yield is real Aave interest
-- `ConfidentialAaveUSDC` – ERC-7984 wrapper of Aave's Sepolia test USDC; payouts in the Aave game are in cUSDC
+- `Link6` – Aave's Sepolia test LINK in 6-decimal units, each backed by exactly 1e12 wei of LINK; its faucet mints through Aave's public faucet
+- `AaveLinkVault` – ERC-4626 vault over LINK6 that lends stakes to **Aave V3 on Sepolia** as LINK; its assets are its aLINK balance, so the yield is real Aave interest
+- `ConfidentialLink6` – ERC-7984 wrapper of LINK6; payouts in the Aave game are in cLINK
 
 ### Two yield sources
 
 The app has a **Yield source** switch on the Play and Wallet pages. Each choice is its own `ImposterGame` contract with its own rooms:
 
-| | Fast demo yield (tUSD) | Real Aave yield (USDC) |
+| | Fast demo yield (tUSD) | Real Aave yield (LINK) |
 | --- | --- | --- |
-| Where stakes go | `MockYieldVault`, which pays a fixed accelerated rate from its own reserve | Aave V3 Pool, through `AaveYieldVault` |
+| Where stakes go | `MockYieldVault`, which pays a fixed accelerated rate from its own reserve | Aave V3 Pool, through `AaveLinkVault` |
 | Yield | Simulated, large enough to see in a short round | Real Aave Sepolia interest; small over minutes, shown with 6 decimals |
-| Test tokens | Our TestUSD faucet | Aave's public Sepolia faucet |
+| Test tokens | Our TestUSD faucet | LINK6 faucet, which mints through Aave's public Sepolia faucet |
+
+**Why LINK and not USDC:** Aave's Sepolia USDC, USDT and DAI are all over their supply caps (USDC: about 4.98 billion supplied against a 2 billion cap), so Aave refuses new deposits of them. LINK has no cap. `ImposterGame` pays in encrypted 64-bit 6-decimal amounts, so 18-decimal LINK goes through `Link6`.
 
 If Aave does not have enough cash to pay back the stakes at the reveal, the reveal transaction reverts and the room stays in the reveal stage. Nothing is lost; the reveal can be verified again later. There is no automatic refund in that case.
 
@@ -56,23 +59,25 @@ If Aave does not have enough cash to pay back the stakes at the reveal, the reve
 | MockYieldVault | [0xAd06B5Ca0fB845b18C56Dba48094B4D2130A0f73](https://sepolia.etherscan.io/address/0xAd06B5Ca0fB845b18C56Dba48094B4D2130A0f73) |
 | ConfidentialTestUSD (ctUSD, ERC-7984) | [0x568b68F518a0D6E643b756F73B2f8F155e157adc](https://sepolia.etherscan.io/address/0x568b68F518a0D6E643b756F73B2f8F155e157adc) |
 
-Real-yield game (Aave V3, deployed at block 12300664):
+Real-yield game (Aave V3, deployed at block 12300727):
 
 | Contract | Address |
 | --- | --- |
-| ImposterGame (Aave) | [0xef7bD42989f4E8b67f80cF7326C582798DAdD9D5](https://sepolia.etherscan.io/address/0xef7bD42989f4E8b67f80cF7326C582798DAdD9D5) |
-| AaveYieldVault | [0x975f0EA832D6da6ba2E9D5B629F67b580488A4b3](https://sepolia.etherscan.io/address/0x975f0EA832D6da6ba2E9D5B629F67b580488A4b3) |
-| ConfidentialAaveUSDC (cUSDC, ERC-7984) | [0x4c1c5ddea65A5B9cb3e1EfE2Ab9b6Cff9Cc9366C](https://sepolia.etherscan.io/address/0x4c1c5ddea65A5B9cb3e1EfE2Ab9b6Cff9Cc9366C) |
-| Aave test USDC (stake token) | [0x94a9D9AC8a22534E3FaCa9F4e7F2E2cf85d5E4C8](https://sepolia.etherscan.io/address/0x94a9D9AC8a22534E3FaCa9F4e7F2E2cf85d5E4C8) |
+| ImposterGame (Aave LINK) | [0xFa1bca55b1cBB3C8d07019Eb157990449dDfE43b](https://sepolia.etherscan.io/address/0xFa1bca55b1cBB3C8d07019Eb157990449dDfE43b) |
+| Link6 (LINK, stake token) | [0x573091cd641ab87b296a8017e2Cae157198358eB](https://sepolia.etherscan.io/address/0x573091cd641ab87b296a8017e2Cae157198358eB) |
+| AaveLinkVault | [0x0db6d90fd4c52b3a28472Cf55aa77AE312170eE0](https://sepolia.etherscan.io/address/0x0db6d90fd4c52b3a28472Cf55aa77AE312170eE0) |
+| ConfidentialLink6 (cLINK, ERC-7984) | [0xFe32C58DB89DF6C8A8D097220F8808418649d05A](https://sepolia.etherscan.io/address/0xFe32C58DB89DF6C8A8D097220F8808418649d05A) |
 | Aave V3 Pool | [0x6Ae43d3271ff6888e7Fc43Fd7321a503ff738951](https://sepolia.etherscan.io/address/0x6Ae43d3271ff6888e7Fc43Fd7321a503ff738951) |
 
-The tUSD game was deployed at block 12296430. All seven of our contracts are source-verified on [Sourcify](https://sourcify.dev/server/v2/contract/11155111/0x7e2b974e002ce79A19981fff3b26Ee2Ac7131Cc0) (`node scripts/verify-sourcify.mjs`).
+An earlier USDC version (`AaveYieldVault`, `ConfidentialAaveUSDC`, `ImposterGameAave` in `deployments/sepolia`) is deployed but unused, because Aave refuses USDC deposits.
+
+The tUSD game was deployed at block 12296430. All eight game contracts are source-verified on [Sourcify](https://sourcify.dev/server/v2/contract/11155111/0x7e2b974e002ce79A19981fff3b26Ee2Ac7131Cc0) (`node scripts/verify-sourcify.mjs`).
 
 A full 4-player round has been run on Sepolia with the real relayer and KMS proof: [settlement transaction](https://sepolia.etherscan.io/tx/0x5046be12d65fa874472ceaaeb7d9b6e856471b0ccb792797b21e7b4c1cf602b6) (room 2: encrypted cards, encrypted votes, crew win, private ctUSD payouts).
 
 Full test report: [docs/TESTING.md](docs/TESTING.md).
 
-End-to-end round on real Sepolia: `cd frontend && npm run e2e` (spends test gas from the `PRIVATE_KEY` wallet; add `-- --check` for a free relayer check, or `-- --aave` to play the round in the Aave game).
+End-to-end round on real Sepolia: `cd frontend && npm run e2e` (spends test gas from the `PRIVATE_KEY` wallet; add `-- --check` for a free relayer check, or `-- --aave` to play the round in the Aave LINK game).
 
 ## Frontend
 
