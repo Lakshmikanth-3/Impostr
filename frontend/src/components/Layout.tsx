@@ -14,11 +14,11 @@ function WalletButton() {
   const prof = useProfiles(w.address ? [w.address] : [])[w.address?.toLowerCase() ?? ""];
   if (!w.address) {
     if (!w.hasWallet) return <a className="btn" href="https://metamask.io/download/" target="_blank" rel="noreferrer">Get a wallet</a>;
-    return <button className="btn" onClick={() => w.connect().catch(() => {})} disabled={w.connecting}>{w.connecting ? "Connecting…" : "Connect wallet"}</button>;
+    return <button className="btn" onClick={() => w.connect().catch(() => {})} disabled={w.connecting}>{w.connecting ? "Connecting…" : "Connect"}</button>;
   }
   return (
     <div style={{ position: "relative" }} className="row">
-      {w.onSepolia ? <span className="chip" style={{ background: "var(--mint)" }}>● SEPOLIA TESTNET</span>
+      {w.onSepolia ? <span className="chip netchip" style={{ background: "var(--mint)" }}>● SEPOLIA TESTNET</span>
         : <button className="btn warn" onClick={() => w.switchToSepolia()}>Switch to Sepolia</button>}
       <button className="chip" style={{ cursor: "pointer", font: "inherit", fontWeight: 700, padding: "3px 14px 3px 4px" }} aria-expanded={open} onClick={() => setOpen(!open)}>
         {prof && <span style={{ width: 32, height: 32, display: "block" }}><Avatar kind={prof.kind} size="100%" /></span>}
