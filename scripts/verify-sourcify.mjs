@@ -4,7 +4,7 @@ const API = "https://sourcify.dev/server";
 const read = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const names = process.argv.length > 2 ? process.argv.slice(2) : ["TestUSD", "MockYieldVault", "ConfidentialTestUSD", "ImposterGame", "AaveYieldVault", "ConfidentialAaveUSDC", "ImposterGameAave"];
+const names = process.argv.length > 2 ? process.argv.slice(2) : ["TestUSD", "MockYieldVault", "ConfidentialTestUSD", "ImposterGame", "Link6", "AaveLinkVault", "ConfidentialLink6", "ImposterGameLink"];
 for (const name of names) {
   const d = read(`deployments/sepolia/${name}.json`);
   const meta = JSON.parse(d.metadata);
