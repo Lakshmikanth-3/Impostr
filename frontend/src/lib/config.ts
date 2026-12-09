@@ -4,19 +4,42 @@ const env = import.meta.env;
 export const SEPOLIA_ID = 11155111;
 export const SEPOLIA_HEX = "0xaa36a7";
 
-export const ADDR = {
-  game: (env.VITE_GAME_ADDRESS ?? "") as `0x${string}`,
-  token: (env.VITE_TOKEN_ADDRESS ?? "") as `0x${string}`,
-  vault: (env.VITE_VAULT_ADDRESS ?? "") as `0x${string}`,
-  cToken: (env.VITE_CTOKEN_ADDRESS ?? "") as `0x${string}`,
+type Addr = `0x${string}`;
+const DEMO_ADDR = {
+  game: (env.VITE_GAME_ADDRESS ?? "") as Addr,
+  token: (env.VITE_TOKEN_ADDRESS ?? "") as Addr,
+  vault: (env.VITE_VAULT_ADDRESS ?? "") as Addr,
+  cToken: (env.VITE_CTOKEN_ADDRESS ?? "") as Addr,
 };
+const AAVE_ADDR = {
+  game: (env.VITE_AAVE_GAME_ADDRESS ?? "") as Addr,
+  token: (env.VITE_AAVE_TOKEN_ADDRESS ?? "") as Addr,
+  vault: (env.VITE_AAVE_VAULT_ADDRESS ?? "") as Addr,
+  cToken: (env.VITE_AAVE_CTOKEN_ADDRESS ?? "") as Addr,
+};
+export const AAVE_FAUCET = (env.VITE_AAVE_FAUCET_ADDRESS ?? "") as Addr;
+
+// Two games run side by side: "demo" pays yield from a test vault's reserve (fast and predictable),
+// "aave" lends the stakes to Aave V3 on Sepolia and pays the real interest it earns.
+// The choice is a plain preference (no secrets), kept in localStorage; switching reloads the page.
+export type YieldMode = "demo" | "aave";
+export const AAVE_AVAILABLE = /^0x[0-9a-fA-F]{40}$/.test(AAVE_ADDR.game);
+const saved = typeof localStorage !== "undefined" ? localStorage.getItem("yield-mode") : null;
+export const MODE: YieldMode = saved === "aave" && AAVE_AVAILABLE ? "aave" : "demo";
+export function setMode(m: YieldMode) { localStorage.setItem("yield-mode", m); location.reload(); }
+
+export const ADDR = MODE === "aave" ? AAVE_ADDR : DEMO_ADDR;
+/** Stake token and confidential payout token names for the current mode. */
+export const SYM = MODE === "aave" ? "USDC" : "tUSD";
+export const CSYM = MODE === "aave" ? "cUSDC" : "ctUSD";
+export const MODE_LABEL = MODE === "aave" ? "Real Aave yield (USDC)" : "Fast demo yield (tUSD)";
 
 export const RPC_URL: string = env.VITE_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
-// Relayer requests go through our own proxy so the Zama API key never reaches the browser.
+// Optional relayer proxy; empty means the SDK talks to Zama's public Sepolia relayer directly.
 export const RELAYER_URL: string = env.VITE_RELAYER_URL ?? "";
 export const SUPABASE_URL: string = env.VITE_SUPABASE_URL ?? "";
 export const SUPABASE_ANON_KEY: string = env.VITE_SUPABASE_ANON_KEY ?? "";
-export const DEPLOY_BLOCK = Number(env.VITE_DEPLOY_BLOCK ?? 0);
+export const DEPLOY_BLOCK = Number((MODE === "aave" ? env.VITE_AAVE_DEPLOY_BLOCK : env.VITE_DEPLOY_BLOCK) ?? 0);
 export const GITHUB_URL = "https://github.com/Lakshmikanth-3/Impostr";
 export const ETHERSCAN = "https://sepolia.etherscan.io";
 
