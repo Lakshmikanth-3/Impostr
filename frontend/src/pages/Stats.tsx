@@ -55,8 +55,9 @@ export function Leaderboard() {
           <table>
             <thead><tr><th>#</th><th>Player</th><th>Games</th><th>Crew wins</th><th>Imposter wins</th><th>Win rate</th></tr></thead>
             <tbody>{stats.slice(0, 50).map((s, i) => { const p = prof[s.address]; return (
-              <tr key={s.address}><td><b>{i + 1}</b></td><td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}>{p && <span className="avatar" style={{ width: 34, height: 34, borderRadius: 8 }}><Avatar kind={p.kind} size="100%" /></span>}<b>{p?.name}</b> <span className="small muted">{short(s.address)}</span></span></td><td>{s.games}</td><td>{s.crew}</td><td>{s.imp}</td><td>{Math.round((100 * s.wins) / s.games)}%</td></tr>); })}</tbody>
+              <tr key={s.address}><td><b>{i + 1}</b></td><td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}>{p && <span className="avatar" style={{ width: 34, height: 34, borderRadius: 8 }}><Avatar kind={p.kind} size="100%" /></span>}<b>{p?.name}</b> <a className="small muted" href={`${ETHERSCAN}/address/${s.address}`} target="_blank" rel="noreferrer" title="View on Etherscan">{short(s.address)} ↗</a></span></td><td>{s.games}</td><td>{s.crew}</td><td>{s.imp}</td><td>{Math.round((100 * s.wins) / s.games)}%</td></tr>); })}</tbody>
           </table>
+          <p className="small" style={{ marginBottom: 0 }}>Every row comes from public Settled events of the <a href={`${ETHERSCAN}/address/${ADDR.game}#events`} target="_blank" rel="noreferrer">game contract</a>. Names and characters are chosen by players and are just for looks.</p>
         </div>
       )}
     </div>
