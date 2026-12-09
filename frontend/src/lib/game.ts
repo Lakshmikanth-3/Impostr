@@ -2,7 +2,7 @@ import { Contract, type ContractTransactionResponse, type DeferredTopicFilter, t
 import GameAbi from "./abi/ImposterGame.json";
 import TokenAbi from "./abi/TestUSD.json";
 import CTokenAbi from "./abi/ConfidentialTestUSD.json";
-import { ADDR, DEPLOY_BLOCK, MODE, SYM } from "./config";
+import { ADDR, DEPLOY_BLOCK, MODE, OFFICIAL_CUSDT, SYM } from "./config";
 import { readProvider } from "./wallet";
 // The FHE SDK (WASM) is large, so it loads only when a player first decrypts or votes.
 const getZama = async (addr: string) => (await import("./zama")).getZama(addr);
@@ -54,8 +54,13 @@ async function send(p: Promise<ContractTransactionResponse>, step?: TxStep) {
 
 export async function tokenBalance(addr: string): Promise<bigint> { return tokenRead().balanceOf(addr); }
 
-/** 1,000 test tokens from the stake token's own faucet (TestUSD, or LINK6 which mints through Aave's faucet). */
-export async function faucet(s: JsonRpcSigner, step?: TxStep) { return send(call(tokenW(s), "faucet"), step); }
+/** 1,000 test tokens: Zama's USDTMock mint, TestUSD's faucet, or LINK6 (which mints through Aave's faucet). */
+export async function faucet(s: JsonRpcSigner, step?: TxStep) {
+  // Zama's registry USDTMock has a public mint(to, amount) instead of faucet().
+  if (MODE !== "aave" && OFFICIAL_CUSDT)
+    return send(call(new Contract(ADDR.token, ["function mint(address,uint256)"], s), "mint", await s.getAddress(), 1000_000000n), step);
+  return send(call(tokenW(s), "faucet"), step);
+}
 
 export async function ensureAllowance(s: JsonRpcSigner, amount: bigint, step?: TxStep) {
   const owner = await s.getAddress();

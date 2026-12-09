@@ -31,9 +31,12 @@ export function setMode(m: YieldMode) { localStorage.setItem("yield-mode", m); l
 
 export const ADDR = MODE === "aave" ? AAVE_ADDR : DEMO_ADDR;
 /** Stake token and confidential payout token names for the current mode. */
-export const SYM = MODE === "aave" ? "LINK" : "tUSD";
-export const CSYM = MODE === "aave" ? "cLINK" : "ctUSD";
-export const MODE_LABEL = MODE === "aave" ? "Real Aave yield (LINK)" : "Fast demo yield (tUSD)";
+// The main game runs on Zama's official testnet cUSDT (VITE_TOKEN_SYMBOL=USDT); older builds used our own tUSD.
+const MAIN_SYM: string = env.VITE_TOKEN_SYMBOL ?? "tUSD";
+export const OFFICIAL_CUSDT = MAIN_SYM === "USDT";
+export const SYM = MODE === "aave" ? "LINK" : MAIN_SYM;
+export const CSYM = MODE === "aave" ? "cLINK" : OFFICIAL_CUSDT ? "cUSDT" : "ctUSD";
+export const MODE_LABEL = MODE === "aave" ? "Real Aave yield (LINK)" : `Fast demo yield (${MAIN_SYM})`;
 
 export const RPC_URL: string = env.VITE_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
 // Optional relayer proxy; empty means the SDK talks to Zama's public Sepolia relayer directly.

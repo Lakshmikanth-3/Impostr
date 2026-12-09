@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Avatar } from "./Avatar";
 import { getProfiles, type Profile } from "../lib/profiles";
-import { AAVE_AVAILABLE, ETHERSCAN, MODE, setMode } from "../lib/config";
+import { AAVE_AVAILABLE, ETHERSCAN, MODE, OFFICIAL_CUSDT, SYM, setMode } from "../lib/config";
 import { short } from "../lib/format";
 
 export type TxState = { s: "wallet" | "pending" | "done"; hash?: string; label: string } | null;
@@ -64,10 +64,10 @@ export function ModeSwitch() {
   return (
     <div className="panel stack" style={{ gap: 8 }}>
       <b>YIELD SOURCE</b>
-      <div className="row" role="group" aria-label="Yield source">{opt("demo", "Fast demo yield (tUSD)")}{opt("aave", "Real Aave yield (LINK)")}</div>
+      <div className="row" role="group" aria-label="Yield source">{opt("demo", `Fast demo yield (${MODE === "aave" ? (OFFICIAL_CUSDT ? "USDT" : "tUSD") : SYM})`)}{opt("aave", "Real Aave yield (LINK)")}</div>
       <span className="small">{MODE === "aave"
         ? "Stakes are lent to Aave V3 on Sepolia and the winners share the real interest they earn. It is small over a short round, so payouts show 6 decimals. If Aave is short of cash at the reveal, the payout waits: nothing is lost and you can verify the result again later. The stake is Aave's test LINK, because Aave's Sepolia stablecoins are full (over their supply caps). The faucet mints it from Aave's public faucet."
-        : "Stakes go into a test vault that pays a fixed simulated rate from its own reserve, so every round shows a visible yield. Test tUSD comes from our faucet."}
+        : "Stakes go into a test vault that pays a fixed simulated rate from its own reserve, so every round shows a visible yield. " + (OFFICIAL_CUSDT ? "Stakes are Zama's official test USDT and payouts are Zama's official confidential cUSDT (ERC-7984), from Zama's Sepolia token registry." : "Test tUSD comes from our faucet.")}
         {" "}Each mode is its own game contract with its own rooms.</span>
     </div>
   );
