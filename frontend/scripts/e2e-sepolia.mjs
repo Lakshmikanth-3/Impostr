@@ -1,6 +1,7 @@
 // Full 4-player round on real Sepolia with the real Zama relayer and KMS.
 //   npm run e2e -- --check   free: only encrypts one input through the relayer
 //   npm run e2e              plays a round (spends test gas from your PRIVATE_KEY wallet)
+//   npm run e2e -- --cusdt   plays it in the main game on Zama's official cUSDT
 //   npm run e2e -- --aave    plays it in the real-yield game, with stakes lent to Aave V3
 // Player 1 is your deployer wallet; players 2-4 are throwaway test wallets it tops up with
 // a little Sepolia ETH. Their keys are kept in .e2e-wallets.json (git-ignored).
@@ -17,8 +18,13 @@ const dep = (name) => JSON.parse(fs.readFileSync(new URL(`../deployments/sepolia
 const RPC = process.env.SEPOLIA_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
 const provider = new JsonRpcProvider(RPC, 11155111, { staticNetwork: true });
 const AAVE = process.argv.includes("--aave");
-const G = dep(AAVE ? "ImposterGameLink" : "ImposterGame"), T = dep(AAVE ? "Link6" : "TestUSD"), C = dep(AAVE ? "ConfidentialLink6" : "ConfidentialTestUSD");
-const CSYM = AAVE ? "cLINK" : "ctUSD";
+// --cusdt: the main game, on Zama's official registry USDTMock and confidential cUSDTMock.
+const CUSDT = process.argv.includes("--cusdt");
+const ERC20 = ["function balanceOf(address) view returns (uint256)", "function approve(address,uint256) returns (bool)", "function mint(address,uint256)"];
+const G = dep(AAVE ? "ImposterGameLink" : CUSDT ? "ImposterGameUSDT" : "ImposterGame");
+const T = AAVE ? dep("Link6") : CUSDT ? { address: "0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0", abi: ERC20 } : dep("TestUSD");
+const C = AAVE ? dep("ConfidentialLink6") : CUSDT ? { address: "0x4E7B06D78965594eB5EF5414c357ca21E1554491", abi: dep("ConfidentialTestUSD").abi } : dep("ConfidentialTestUSD");
+const CSYM = AAVE ? "cLINK" : CUSDT ? "cUSDT" : "ctUSD";
 
 const chain = { ...sepolia, network: RPC };
 const zama = (signer) => {
@@ -75,7 +81,7 @@ const token = (w) => new Contract(T.address, T.abi, w);
 console.log("1. Tokens and approvals");
 for (const [i, p] of players.entries()) {
   if ((await token(p).balanceOf(p.address)) < stake)
-    await tx(`P${i + 1} faucet`, call(token(p), "faucet"));
+    await tx(`P${i + 1} faucet`, CUSDT ? call(token(p), "mint", p.address, parseUnits("100", 6)) : call(token(p), "faucet"));
   await tx(`P${i + 1} approve`, call(token(p), "approve", G.address, stake));
 }
 
