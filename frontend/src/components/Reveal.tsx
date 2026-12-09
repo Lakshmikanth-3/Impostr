@@ -58,7 +58,7 @@ export function Reveal({ d, onPlayAgain }: { d: RevealData; onPlayAgain?: () => 
         <div className="panel pop stack" style={{ background: mood.bg, color: mood.fg, position: "relative", overflow: "hidden", boxShadow: d.crewWon ? undefined : "6px 6px 0 var(--red)" }}>
           {d.crewWon && !reduced && COLORS.concat(COLORS).map((c, i) => <span key={i} aria-hidden style={{ position: "absolute", left: `${4 + i * 7}%`, top: 0, width: 10, height: 16, background: c, border: "2px solid var(--ink)", animation: `fall 3s linear ${i * 0.21}s infinite` }} />)}
           <span className="tag" style={{ background: mood.stampBg, fontSize: 40 }}>{mood.stamp}</span>
-          <span>{d.crewWon ? <>The crew caught <b>{imp?.name}</b>.</> : <><b>{imp?.name}</b> survived the vote{tie ? " thanks to a tie" : top === 0 ? " because nobody voted" : ""}.</>}</span>
+          <span>{d.crewWon ? <>The crew caught <b>{d.me === d.imposter ? "you" : imp?.name}</b>!</> : <><b>{d.me === d.imposter ? "You" : imp?.name}</b> survived the vote{tie ? " thanks to a tie" : top === 0 ? " because nobody voted" : ""}.</>}</span>
           {beat >= 6 && (
             <div className="stack" style={{ gap: 4 }}>
               {d.players.map((p, i) => {
