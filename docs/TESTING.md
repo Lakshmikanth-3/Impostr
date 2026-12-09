@@ -46,3 +46,16 @@ word containing the letter "s" (a lost regex escape). Fixed, and checked against
 `cd frontend && npm run bots -- <roomId>` sends the 3 funded test wallets into a real Sepolia room.
 They join, give a clue on their turn, cast a random encrypted vote and finish the reveal, so one
 person with MetaMask can play a full real game in the browser.
+
+## Aave real-yield round on Sepolia (LINK game)
+
+`cd frontend && npm run e2e -- --aave`, 2026-12-09, room 1 of [ImposterGame (Aave LINK)](https://sepolia.etherscan.io/address/0xFa1bca55b1cBB3C8d07019Eb157990449dDfE43b): **PASS**.
+
+- 4 players staked 5 LINK6 each. The vault lent the 20 LINK to Aave V3, so the interest is real Aave interest, not a reserve.
+- Votes 3-1-0-0, crew won. `Settled` reported `yieldPerWinner=112`, which is 0.000112 LINK each for the 3 crew.
+- Decrypted cLINK balances: imposter 5.0; crew 5.000112 each.
+- Settlement tx: [0xca5b5053…dfb17](https://sepolia.etherscan.io/tx/0xca5b5053f3d7bd62f20e080a26dcf437186786499a50497500a6cd1b2d2dfb17)
+
+Contract tests: 27 passing, including 5 for the 18-decimal LINK path (`test/LinkGame.ts`), which check the exact decrypted payouts.
+
+The first try used Aave's USDC. It failed at `joinRoom` with Aave error 51 (supply cap exceeded) and left an empty room 1 in the unused USDC game.
