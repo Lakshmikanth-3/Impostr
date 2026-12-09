@@ -39,6 +39,7 @@ function WalletButton() {
 
 export function Layout({ children }: { children: ReactNode }) {
   const demo = useLocation().pathname.startsWith("/demo");
+  const [menu, setMenu] = useState(false);
   return (
     <>
       <a href="#main" className="sr-only" style={{ position: "absolute", left: -9999 }}>Skip to content</a>
@@ -46,7 +47,8 @@ export function Layout({ children }: { children: ReactNode }) {
       <header className="top">
         <div className="wrap">
           <Link to="/" className="logo">IMPOSTER YIELD!</Link>
-          <nav className="main" aria-label="Main">
+          <button className="btn ghost menu-btn" aria-expanded={menu} aria-controls="main-nav" onClick={() => setMenu(!menu)}>{menu ? "Close ✕" : "Menu ☰"}</button>
+          <nav id="main-nav" className={"main" + (menu ? " open" : "")} aria-label="Main" onClick={() => setMenu(false)}>
             {NAV.map(([to, label]) => <NavLink key={to} to={to} end={to === "/"}>{label}</NavLink>)}
           </nav>
           <WalletButton />
