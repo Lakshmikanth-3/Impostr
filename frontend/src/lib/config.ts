@@ -23,7 +23,8 @@ export const AAVE_FAUCET = (env.VITE_AAVE_FAUCET_ADDRESS ?? "") as Addr;
 // "aave" lends the stakes to Aave V3 on Sepolia and pays the real interest it earns.
 // The choice is a plain preference (no secrets), kept in localStorage; switching reloads the page.
 export type YieldMode = "demo" | "aave";
-export const AAVE_AVAILABLE = /^0x[0-9a-fA-F]{40}$/.test(AAVE_ADDR.game);
+// Off unless VITE_AAVE_ENABLED=1: the Aave game only shows when its deposits are known to work.
+export const AAVE_AVAILABLE = env.VITE_AAVE_ENABLED === "1" && /^0x[0-9a-fA-F]{40}$/.test(AAVE_ADDR.game);
 const saved = typeof localStorage !== "undefined" ? localStorage.getItem("yield-mode") : null;
 export const MODE: YieldMode = saved === "aave" && AAVE_AVAILABLE ? "aave" : "demo";
 export function setMode(m: YieldMode) { localStorage.setItem("yield-mode", m); location.reload(); }
