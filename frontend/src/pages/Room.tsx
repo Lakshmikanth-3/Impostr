@@ -30,6 +30,18 @@ function useAction(reload: () => void) {
   return { tx, err, run, busy: !!tx && tx.s !== "done" };
 }
 
+function ShareRoom({ id }: { id: string }) {
+  const [copied, setCopied] = useState(false);
+  const url = `${location.origin}${location.pathname}#/room/${id}`;
+  const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* clipboard blocked: the link is shown anyway */ } };
+  return (
+    <div className="panel flat row" style={{ padding: 12, gap: 10 }}>
+      <b>Invite friends:</b><code style={{ wordBreak: "break-all", flex: "1 1 220px" }}>{url}</code>
+      <button className="btn" onClick={copy}>{copied ? "Copied ✓" : "Copy link"}</button>
+    </div>
+  );
+}
+
 function Seats({ room, profiles, me, highlight }: { room: R; profiles: Profile[]; me: number; highlight?: (i: number) => string | undefined }) {
   return (
     <div className="grid" style={{ "--min": "150px" } as React.CSSProperties}>
@@ -115,7 +127,7 @@ export function Room() {
   return (
     <div className="wrap stack" style={{ padding: "28px 24px", gap: 24 }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <span className="tag">ROOM #{idStr}</span>
+        <h1 className="tag">ROOM #{idStr}</h1>
         <span className="row"><span className="chip">Stake {fmt(room.stake)} tUSD</span><span className="chip" style={{ background: "var(--butter)" }}>{room.phase.toUpperCase()}</span></span>
       </div>
 
@@ -123,6 +135,7 @@ export function Room() {
         <section className="panel stack" style={{ background: "var(--sky)" }}>
           <h2 style={{ fontSize: 30 }}>{room.joined}/4 PLAYERS SEATED</h2>
           <Seats room={room} profiles={profiles} me={me} highlight={(i) => (i < room.joined ? "✓ STAKED" : undefined)} />
+          {now < room.lobbyDeadline && <ShareRoom id={idStr!} />}
           {now < room.lobbyDeadline ? <span>Room closes in <b>{left(room.lobbyDeadline, now)}</b> if it doesn't fill. Share the room number <b>#{idStr}</b> with friends.</span>
             : <span>The room didn't fill in time. Anyone can cancel it and everyone who joined gets their stake back.</span>}
           <div className="row">
