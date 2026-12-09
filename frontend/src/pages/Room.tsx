@@ -1,3 +1,4 @@
+import { SYM } from "../lib/config";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
@@ -128,7 +129,7 @@ export function Room() {
     <div className="wrap stack" style={{ padding: "28px 24px", gap: 24 }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <h1 className="tag">ROOM #{idStr}</h1>
-        <span className="row"><span className="chip">Stake {fmt(room.stake)} tUSD</span><span className="chip" style={{ background: "var(--butter)" }}>{room.phase.toUpperCase()}</span></span>
+        <span className="row"><span className="chip">Stake {fmt(room.stake)} {SYM}</span><span className="chip" style={{ background: "var(--butter)" }}>{room.phase.toUpperCase()}</span></span>
       </div>
 
       {room.phase === "Lobby" && (
@@ -139,7 +140,7 @@ export function Room() {
           {now < room.lobbyDeadline ? <span>Room closes in <b>{left(room.lobbyDeadline, now)}</b> if it doesn't fill. Share the room number <b>#{idStr}</b> with friends.</span>
             : <span>The room didn't fill in time. Anyone can cancel it and everyone who joined gets their stake back.</span>}
           <div className="row">
-            {me < 0 && now < room.lobbyDeadline && <button className="btn" disabled={act.busy} onClick={() => act.run("Take a seat", async (st) => { const s = await sign(); await ensureAllowance(s, room.stake, st); await joinRoom(s, id, st); })}>Join for {fmt(room.stake)} tUSD</button>}
+            {me < 0 && now < room.lobbyDeadline && <button className="btn" disabled={act.busy} onClick={() => act.run("Take a seat", async (st) => { const s = await sign(); await ensureAllowance(s, room.stake, st); await joinRoom(s, id, st); })}>Join for {fmt(room.stake)} {SYM}</button>}
             {now >= room.lobbyDeadline && <button className="btn warn" disabled={act.busy} onClick={() => act.run("Cancel room", async (st) => cancelRoom(await sign(), id, st))}>Cancel room & refund</button>}
           </div>
         </section>

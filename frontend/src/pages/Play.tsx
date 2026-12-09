@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Avatar, CHARACTER_NAMES, KINDS, type Kind } from "../components/Avatar";
 import { ErrorBox, TxStatus, useProfiles, type TxState } from "../components/ui";
 import { useWallet } from "../lib/wallet";
-import { isDeployed } from "../lib/config";
+import { SYM, isDeployed } from "../lib/config";
 import { createRoom, ensureAllowance, friendlyError, getRoom, joinRoom, myRoomIds, openRoomIds, quickMatch, tokenBalance, type Room } from "../lib/game";
 import { fmt, toUnits } from "../lib/format";
 import { NAME_RE, profilesOnline, saveProfile } from "../lib/profiles";
@@ -19,7 +19,7 @@ export function NeedWallet({ children, title = "CONNECT YOUR WALLET TO PLAY" }: 
       <ol className="stack" style={{ margin: 0, padding: 0, listStyle: "none", gap: 8, textAlign: "left", maxWidth: 560 }}>
         <li><b>1. Get a wallet.</b> <a href="https://metamask.io/download/" target="_blank" rel="noreferrer">Install MetaMask</a> (free browser extension).</li>
         <li><b>2. Get free Sepolia ETH</b> for gas from a faucet, such as <a href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank" rel="noreferrer">Google's Sepolia faucet</a>.</li>
-        <li><b>3. Connect here</b>, then get free test tUSD on the Wallet page. No real money is used.</li>
+        <li><b>3. Connect here</b>, then get free test {SYM} on the Wallet page. No real money is used.</li>
       </ol>
       <div className="row" style={{ justifyContent: "center" }}>
         {w.hasWallet ? <button className="btn" onClick={() => w.connect().catch(() => {})}>Connect wallet</button> : <a className="btn" href="https://metamask.io/download/" target="_blank" rel="noreferrer">Install MetaMask</a>}
@@ -84,7 +84,7 @@ function QuickMatch() {
     try {
       const s = await w.getSigner();
       const amt = toUnits(stake);
-      if ((await tokenBalance(w.address!)) < amt) throw new Error("Not enough tUSD. Get free test tokens on your Wallet page first.");
+      if ((await tokenBalance(w.address!)) < amt) throw new Error(`Not enough ${SYM}. Get free test tokens on your Wallet page first.`);
       const id = await quickMatch(s, amt, (label) => (st, h) => setTx({ s: st, hash: h, label }));
       nav(`/room/${id}`);
     } catch (e) { setErr(friendlyError(e)); setTx(null); }
@@ -93,7 +93,7 @@ function QuickMatch() {
     <div className="panel stack" style={{ background: "var(--butter)" }}>
       <h2 className="tag">QUICK MATCH</h2>
       <span>Play with anyone, anywhere. We seat you in the fullest open room at your stake, so the game starts sooner. If there isn't one, we open a new room for others to find.</span>
-      <div className="row">{PRESETS.map((p) => <button key={p} className={"btn " + (stake === p ? "" : "ghost")} onClick={() => setStake(p)}>{p} tUSD</button>)}</div>
+      <div className="row">{PRESETS.map((p) => <button key={p} className={"btn " + (stake === p ? "" : "ghost")} onClick={() => setStake(p)}>{p} {SYM}</button>)}</div>
       <div><button className="btn" onClick={go} disabled={!!tx && tx.s !== "done"}>Find me a game</button></div>
       <TxStatus tx={tx} />
       <ErrorBox error={err} />
@@ -116,8 +116,8 @@ function CreateRoom() {
       const s = await w.getSigner();
       const amt = toUnits(stake);
       if (amt <= 0n) throw new Error("Pick a stake above zero.");
-      if (bal !== undefined && bal < amt) throw new Error("Not enough tUSD. Get test tokens from the faucet on your wallet page.");
-      await ensureAllowance(s, amt, (st, h) => setTx({ s: st, hash: h, label: "1/3 Approve tUSD" }));
+      if (bal !== undefined && bal < amt) throw new Error(`Not enough ${SYM}. Get test tokens from the faucet on your wallet page.`);
+      await ensureAllowance(s, amt, (st, h) => setTx({ s: st, hash: h, label: `1/3 Approve ${SYM}` }));
       const id = await createRoom(s, amt, (st, h) => setTx({ s: st, hash: h, label: "2/3 Create room" }));
       await joinRoom(s, id, (st, h) => setTx({ s: st, hash: h, label: "3/3 Take your seat" }));
       nav(`/room/${id}`);
@@ -128,10 +128,10 @@ function CreateRoom() {
     <div className="panel stack" style={{ background: "var(--sky)" }}>
       <h2 className="tag">CREATE A ROOM · PLAY WITH FRIENDS</h2>
       <span>Everyone at the table puts in the same stake. You get it back when the game ends.</span>
-      <div className="row">{PRESETS.map((p) => <button key={p} className={"btn " + (stake === p ? "" : "ghost")} onClick={() => setStake(p)}>{p} tUSD</button>)}
+      <div className="row">{PRESETS.map((p) => <button key={p} className={"btn " + (stake === p ? "" : "ghost")} onClick={() => setStake(p)}>{p} {SYM}</button>)}
         <input aria-label="Custom stake" style={{ width: 110 }} value={stake} onChange={(e) => setStake(e.target.value.replace(/[^0-9.]/g, ""))} /></div>
-      <span className="small">Your tUSD: <b>{bal === undefined ? "…" : fmt(bal)}</b> · <Link to="/wallet">get test tokens</Link></span>
-      <span className="small">Three steps in your wallet: approve tUSD → create the room → take your seat. Then send your friends the room link from the lobby.</span>
+      <span className="small">Your {SYM}: <b>{bal === undefined ? "…" : fmt(bal)}</b> · <Link to="/wallet">get test tokens</Link></span>
+      <span className="small">Three steps in your wallet: approve {SYM} → create the room → take your seat. Then send your friends the room link from the lobby.</span>
       <div><button className="btn" onClick={go} disabled={!!tx && tx.s !== "done"}>Create room</button></div>
       <TxStatus tx={tx} />
       <ErrorBox error={err} />
@@ -143,7 +143,7 @@ function RoomRow({ r }: { r: Room }) {
   return (
     <Link to={`/room/${r.id}`} className="txs" style={{ textDecoration: "none", justifyContent: "space-between", background: "var(--paper)" }}>
       <b className="display">ROOM #{r.id.toString()}</b>
-      <span>{fmt(r.stake)} tUSD · {r.joined}/4 seated · {r.phase}</span>
+      <span>{fmt(r.stake)} {SYM} · {r.joined}/4 seated · {r.phase}</span>
     </Link>
   );
 }

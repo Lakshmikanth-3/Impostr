@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getRoom, openRoomIds, type Room } from "../lib/game";
-import { isDeployed } from "../lib/config";
+import { CSYM, SYM, isDeployed } from "../lib/config";
 import { fmt } from "../lib/format";
 
 /** Real open rooms on Sepolia, read from the contract. Shown only when there is at least one. */
@@ -24,7 +24,7 @@ function LiveRooms() {
           {rooms.map((r) => (
             <Link key={r.id.toString()} to={`/room/${r.id}`} className="panel stack" style={{ padding: 16, gap: 4, textDecoration: "none", boxShadow: "4px 4px 0 var(--ink)" }}>
               <b className="display" style={{ fontSize: 22 }}>ROOM #{r.id.toString()}</b>
-              <span>{r.joined}/4 seated · {fmt(r.stake)} tUSD stake</span>
+              <span>{r.joined}/4 seated · {fmt(r.stake)} {SYM} stake</span>
               <span className="small">{4 - r.joined} seat{4 - r.joined === 1 ? "" : "s"} left · join →</span>
             </Link>
           ))}
@@ -92,7 +92,7 @@ export function Home() {
         <div className="wrap grid" style={{ padding: "40px 24px", "--min": "300px" } as React.CSSProperties}>
           <div className="panel stack" style={{ background: "var(--lilac)" }}>
             <h2 style={{ fontSize: 30 }}>WHAT STAYS SECRET</h2>
-            <span>Who the imposter is, until the reveal.</span><span>The secret word, until the reveal.</span><span>Every individual vote, forever.</span><span>Your ctUSD payout balance, forever.</span>
+            <span>Who the imposter is, until the reveal.</span><span>The secret word, until the reveal.</span><span>Every individual vote, forever.</span><span>Your {CSYM} payout balance, forever.</span>
           </div>
           <div className="panel stack" style={{ background: "var(--butter)" }}>
             <h2 style={{ fontSize: 30 }}>HOW CONFIDENTIAL GAMING WORKS</h2>

@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
 import { FAQ, HOW_TO } from "./content";
-import { DISCLAIMER } from "../lib/config";
+import { CSYM, DISCLAIMER } from "../lib/config";
 
 const Page = ({ children }: { children: React.ReactNode }) => <div className="wrap stack" style={{ padding: "32px 24px", gap: 24 }}>{children}</div>;
 
@@ -49,7 +49,7 @@ export function Privacy() {
       <p style={{ margin: 0, fontSize: 22 }}>Fully Homomorphic Encryption (FHE) lets the game work on encrypted information without first exposing the secret. Here is exactly what is private and what is public.</p>
       <div className="grid" style={{ "--min": "300px" } as React.CSSProperties}>
         <div className="panel stack" style={{ background: "var(--lilac)", gap: 8 }}><h2 style={{ fontSize: 28 }}>PRIVATE</h2>
-          <span>Who the imposter is, until the reveal</span><span>The secret word, until the reveal</span><span>Your card: only your wallet can decrypt it</span><span>Every individual vote, forever</span><span>Your ctUSD balance, forever</span></div>
+          <span>Who the imposter is, until the reveal</span><span>The secret word, until the reveal</span><span>Your card: only your wallet can decrypt it</span><span>Every individual vote, forever</span><span>Your {CSYM} balance, forever</span></div>
         <div className="panel stack" style={{ gap: 8 }}><h2 style={{ fontSize: 28 }}>PUBLIC</h2>
           <span>Player addresses and seats</span><span>The stake amount</span><span>Clues you submit (they're meant to be heard)</span><span>Whether a player has voted (not who for)</span><span>Final imposter, word and vote totals after the reveal</span><span>Transaction data on Sepolia</span></div>
         <div className="panel stack" style={{ background: "var(--butter)", gap: 8 }}><h2 style={{ fontSize: 28 }}>HOW THE REVEAL IS VERIFIED</h2>
@@ -57,7 +57,7 @@ export function Privacy() {
       </div>
       <div className="panel stack" style={{ background: "var(--muted)", gap: 8 }}>
         <h2 style={{ fontSize: 28 }}>HONEST LIMITS</h2>
-        <span>• Payouts are encrypted ctUSD transfers, but because the result and stake are public, anyone can work out how one round's yield was split.</span>
+        <span>• Payouts are encrypted {CSYM} transfers, but because the result and stake are public, anyone can work out how one round's yield was split.</span>
         <span>• Clues are public on purpose. What you say can give you away.</span>
         <span>• This app keeps your decrypted card only in memory while the tab is open. It never saves it to storage, logs or URLs.</span>
         <span>• Player names and characters are stored off-chain in a small database, signed by your wallet. They are public.</span>

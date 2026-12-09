@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useWallet } from "../lib/wallet";
-import { ADDR, DISCLAIMER, ETHERSCAN, GITHUB_URL, isDeployed } from "../lib/config";
+import { ADDR, CSYM, DISCLAIMER, ETHERSCAN, GITHUB_URL, MODE, SYM, isDeployed } from "../lib/config";
 import { short } from "../lib/format";
 import { Avatar } from "./Avatar";
 import { useProfiles } from "./ui";
@@ -60,7 +60,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <span className="display" style={{ fontSize: 26 }}>IMPOSTER YIELD!</span>
           <span><b>{DISCLAIMER}</b></span>
           <span className="small">Runs on the Sepolia testnet with test tokens only. Built with Fully Homomorphic Encryption on the Zama Protocol. <a href={GITHUB_URL} target="_blank" rel="noreferrer">Source on GitHub</a></span>
-          {isDeployed() && <span className="small">Contracts on Sepolia: <a href={`${ETHERSCAN}/address/${ADDR.game}`} target="_blank" rel="noreferrer">Game</a> · <a href={`${ETHERSCAN}/address/${ADDR.token}`} target="_blank" rel="noreferrer">tUSD</a> · <a href={`${ETHERSCAN}/address/${ADDR.cToken}`} target="_blank" rel="noreferrer">ctUSD (ERC-7984)</a> · <a href={`${ETHERSCAN}/address/${ADDR.vault}`} target="_blank" rel="noreferrer">Yield vault</a></span>}
+          {isDeployed() && <span className="small">Contracts on Sepolia: <a href={`${ETHERSCAN}/address/${ADDR.game}`} target="_blank" rel="noreferrer">Game</a> · <a href={`${ETHERSCAN}/address/${ADDR.token}`} target="_blank" rel="noreferrer">{SYM}</a> · <a href={`${ETHERSCAN}/address/${ADDR.cToken}`} target="_blank" rel="noreferrer">{CSYM} (ERC-7984)</a> · <a href={`${ETHERSCAN}/address/${ADDR.vault}`} target="_blank" rel="noreferrer">{MODE === "aave" ? "Aave yield vault" : "Yield vault"}</a></span>}
         </div>
       </footer>
     </>

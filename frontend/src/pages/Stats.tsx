@@ -5,7 +5,7 @@ import { ErrorBox, TxStatus, useProfiles, type TxState } from "../components/ui"
 import { NeedWallet } from "./Play";
 import { useWallet } from "../lib/wallet";
 import { decryptMyCtusd, faucet, friendlyError, getRoom, settledRounds, tokenBalance } from "../lib/game";
-import { ADDR, ETHERSCAN, isDeployed } from "../lib/config";
+import { ADDR, CSYM, ETHERSCAN, SYM, isDeployed } from "../lib/config";
 import { fmt, short } from "../lib/format";
 
 type Stat = { address: string; games: number; crew: number; imp: number; wins: number };
@@ -107,19 +107,19 @@ export function WalletPage() {
         <h1 className="tag">MY WALLET</h1>
         <div className="grid" style={{ "--min": "320px" } as React.CSSProperties}>
           <div className="panel stack" style={{ background: "var(--sky)" }}>
-            <h2 style={{ fontSize: 28 }}>tUSD · TEST STAKE TOKEN</h2>
+            <h2 style={{ fontSize: 28 }}>{SYM} · TEST STAKE TOKEN</h2>
             <span className="display" style={{ fontSize: 44 }}>{bal === undefined ? "…" : fmt(bal)}</span>
             <span className="small">Public balance. Free test tokens with no value.</span>
-            <div><button className="btn" onClick={() => run(async () => faucet(await w.getSigner(), (s, h) => setTx({ s, hash: h, label: "Faucet: 1,000 tUSD" })))}>Get 1,000 test tUSD</button></div>
+            <div><button className="btn" onClick={() => run(async () => faucet(await w.getSigner(), (s, h) => setTx({ s, hash: h, label: `Faucet: 1,000 ${SYM}` })))}>Get 1,000 test {SYM}</button></div>
           </div>
           <div className="panel stack" style={{ background: "var(--lilac)" }}>
-            <h2 style={{ fontSize: 28 }}>ctUSD · PRIVATE PAYOUTS</h2>
+            <h2 style={{ fontSize: 28 }}>{CSYM} · PRIVATE PAYOUTS</h2>
             <span className="display" style={{ fontSize: 44 }}>{ct === undefined ? "•••••" : fmt(ct)}</span>
             <span className="small">Your game payouts arrive here as an encrypted ERC-7984 balance. Only your wallet can decrypt it.</span>
             <div className="row"><button className="btn" onClick={() => run(async () => setCt(await decryptMyCtusd(await w.getSigner())))}>Decrypt my balance</button>{ct !== undefined && <button className="btn ghost" onClick={() => setCt(undefined)}>Hide</button>}</div>
           </div>
         </div>
-        <span className="small">Contracts: <a href={`${ETHERSCAN}/address/${ADDR.game}`} target="_blank" rel="noreferrer">game</a> · <a href={`${ETHERSCAN}/address/${ADDR.token}`} target="_blank" rel="noreferrer">tUSD</a> · <a href={`${ETHERSCAN}/address/${ADDR.cToken}`} target="_blank" rel="noreferrer">ctUSD</a> · Need gas? Get Sepolia ETH from a public Sepolia faucet.</span>
+        <span className="small">Contracts: <a href={`${ETHERSCAN}/address/${ADDR.game}`} target="_blank" rel="noreferrer">game</a> · <a href={`${ETHERSCAN}/address/${ADDR.token}`} target="_blank" rel="noreferrer">{SYM}</a> · <a href={`${ETHERSCAN}/address/${ADDR.cToken}`} target="_blank" rel="noreferrer">{CSYM}</a> · Need gas? Get Sepolia ETH from a public Sepolia faucet.</span>
         <TxStatus tx={tx} /><ErrorBox error={err} />
       </div>
     </NeedWallet>
