@@ -2,7 +2,7 @@ import { Contract, type ContractTransactionResponse, type DeferredTopicFilter, t
 import GameAbi from "./abi/ImposterGame.json";
 import TokenAbi from "./abi/TestUSD.json";
 import CTokenAbi from "./abi/ConfidentialTestUSD.json";
-import { ADDR, DEPLOY_BLOCK } from "./config";
+import { AAVE_FAUCET, ADDR, DEPLOY_BLOCK, MODE, SYM } from "./config";
 import { readProvider } from "./wallet";
 // The FHE SDK (WASM) is large, so it loads only when a player first decrypts or votes.
 const getZama = async (addr: string) => (await import("./zama")).getZama(addr);
@@ -54,7 +54,12 @@ async function send(p: Promise<ContractTransactionResponse>, step?: TxStep) {
 
 export async function tokenBalance(addr: string): Promise<bigint> { return tokenRead().balanceOf(addr); }
 
-export async function faucet(s: JsonRpcSigner, step?: TxStep) { return send(call(tokenW(s), "faucet"), step); }
+const AAVE_FAUCET_ABI = ["function mint(address token, address to, uint256 amount) returns (uint256)"];
+/** 1,000 test tokens: TestUSD's own faucet, or Aave's public Sepolia faucet for its test USDC. */
+export async function faucet(s: JsonRpcSigner, step?: TxStep) {
+  if (MODE === "aave") return send(call(new Contract(AAVE_FAUCET, AAVE_FAUCET_ABI, s), "mint", ADDR.token, await s.getAddress(), 1000_000000n), step);
+  return send(call(tokenW(s), "faucet"), step);
+}
 
 export async function ensureAllowance(s: JsonRpcSigner, amount: bigint, step?: TxStep) {
   const owner = await s.getAddress();
@@ -113,7 +118,7 @@ export async function finalizeReveal(s: JsonRpcSigner, id: bigint, step?: TxStep
   return send(call(gameW(s), "finalizeReveal", id, res.abiEncodedClearValues, res.decryptionProof), step);
 }
 
-/** Encrypted ctUSD balance handle; only the holder can decrypt it. */
+/** Encrypted ctUSD / cUSDC balance handle; only the holder can decrypt it. */
 export async function decryptMyCtusd(s: JsonRpcSigner): Promise<bigint> {
   const addr = await s.getAddress();
   const handle: string = await new Contract(ADDR.cToken, CTokenAbi, readProvider).confidentialBalanceOf(addr);
@@ -161,7 +166,7 @@ export async function quickMatch(s: JsonRpcSigner, stake: bigint, step?: (label:
   const fit = rooms
     .filter((r) => r.stake === stake && r.joined < 4 && r.lobbyDeadline > soon && !r.players.some((p) => p.toLowerCase() === me))
     .sort((a, b) => b.joined - a.joined || Number(a.id - b.id))[0];
-  await ensureAllowance(s, stake, step?.("Approve tUSD"));
+  await ensureAllowance(s, stake, step?.(`Approve ${SYM}`));
   if (fit) {
     await joinRoom(s, fit.id, step?.(`Join room #${fit.id}`));
     return fit.id;
@@ -200,7 +205,9 @@ export function friendlyError(e: unknown): string {
   if (name && map[name]) return map[name];
   const m = err?.shortMessage ?? err?.message ?? String(e);
   if (/insufficient funds/i.test(m)) return "Not enough Sepolia ETH to pay gas. Get some from a Sepolia faucet.";
-  if (/transfer amount exceeds balance|ERC20InsufficientBalance/i.test(m)) return "Not enough tUSD. Use the faucet in your wallet page.";
+  if (/transfer amount exceeds balance|ERC20InsufficientBalance/i.test(m)) return `Not enough ${SYM}. Use the faucet in your wallet page.`;
   if (/timeout|timed out/i.test(m)) return "The privacy service is taking too long. Your card is still safe and sealed. Try again in a moment.";
+  if (MODE === "aave" && /reverted|CALL_EXCEPTION/i.test(m))
+    return "The transaction was refused. If this was the reveal, Aave may not have enough cash to pay back the stakes right now: nothing is lost, the room waits, and you can press Verify the result again later.";
   return m.length > 220 ? m.slice(0, 220) + "…" : m;
 }
