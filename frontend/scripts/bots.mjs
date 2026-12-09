@@ -1,5 +1,6 @@
 // Bot players for a real Sepolia room, so one person can test a full game in the browser.
-//   npm run bots -- <roomId> [bots]   e.g. npm run bots -- 5 3
+//   npm run bots -- <roomId> [bots]          main game (Zama's official cUSDT), e.g. npm run bots -- 5 3
+//   npm run bots -- <roomId> [bots] --aave   the Aave real-yield (LINK) game
 // Uses the 3 test wallets from .e2e-wallets.json (created and funded by `npm run e2e`).
 // Bots join, give a clue on their turn, cast a random encrypted vote, and finish the reveal.
 import fs from "node:fs";
@@ -9,7 +10,8 @@ import { createConfig } from "@zama-fhe/sdk/ethers";
 import { node } from "@zama-fhe/sdk/node";
 import { sepolia } from "@zama-fhe/sdk/chains";
 
-const [roomArg, countArg] = process.argv.slice(2);
+const AAVE = process.argv.includes("--aave");
+const [roomArg, countArg] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 if (!/^\d+$/.test(roomArg ?? "")) { console.log("Usage: npm run bots -- <roomId> [number of bots, 1-3]"); process.exit(1); }
 const id = BigInt(roomArg);
 const here = new URL("..", import.meta.url);
@@ -18,7 +20,9 @@ if (!fs.existsSync(store)) { console.log("No bot wallets yet. Run `npm run e2e -
 const RPC = process.env.SEPOLIA_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
 const provider = new JsonRpcProvider(RPC, 11155111, { staticNetwork: true });
 const dep = (n) => JSON.parse(fs.readFileSync(new URL(`../deployments/sepolia/${n}.json`, here), "utf8"));
-const G = dep("ImposterGame"), T = dep("TestUSD");
+const ERC20 = ["function balanceOf(address) view returns (uint256)", "function allowance(address,address) view returns (uint256)", "function approve(address,uint256) returns (bool)", "function mint(address,uint256)", "function faucet()"];
+const G = dep(AAVE ? "ImposterGameLink" : "ImposterGameUSDT");
+const T = { address: AAVE ? dep("Link6").address : "0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0", abi: ERC20 };
 const bots = JSON.parse(fs.readFileSync(store, "utf8")).slice(0, Math.min(3, Number(countArg ?? 3))).map((k) => new Wallet(k, provider));
 const chain = { ...sepolia, network: RPC };
 const sdk = new Map(bots.map((b) => { const s = new MemoryStorage(); return [b.address, new ZamaSDK(createConfig({ chains: [chain], signer: b, relayers: { [chain.id]: node() }, storage: s, permitStorage: s, telemetry: "off" }))]; }));
@@ -40,7 +44,7 @@ for (;;) {
       for (const b of bots) {
         if (seat(b) >= 0 || Number(r.joined) >= 4) continue;
         const t = new Contract(T.address, T.abi, b);
-        if ((await t.balanceOf(b.address)) < r.stake) await call(t, "faucet");
+        if ((await t.balanceOf(b.address)) < r.stake) await (AAVE ? call(t, "faucet") : call(t, "mint", b.address, r.stake * 10n));
         if ((await t.allowance(b.address, G.address)) < r.stake) await call(t, "approve", G.address, r.stake);
         await call(new Contract(G.address, G.abi, b), "joinRoom", id);
         say(`${b.address.slice(0, 8)} joined`);
