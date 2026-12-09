@@ -10,13 +10,17 @@ import { NAME_RE, profilesOnline, saveProfile } from "../lib/profiles";
 
 const PRESETS = ["5", "10", "25", "50"];
 
-export function NeedWallet({ children }: { children: React.ReactNode }) {
+export function NeedWallet({ children, title = "CONNECT YOUR WALLET TO PLAY" }: { children: React.ReactNode; title?: string }) {
   const w = useWallet();
   if (!isDeployed()) return <div className="wrap" style={{ padding: "32px 24px" }}><div className="err"><b>The game contracts are not configured.</b> Set VITE_GAME_ADDRESS and the other addresses in frontend/.env. Meanwhile, <Link to="/demo">try the demo</Link>.</div></div>;
   if (!w.address) return (
     <div className="wrap stack" style={{ padding: "48px 24px", alignItems: "center", textAlign: "center" }}>
-      <h1 style={{ fontSize: 44 }}>CONNECT YOUR WALLET TO PLAY</h1>
-      <p style={{ margin: 0, maxWidth: 560 }}>You'll need an Ethereum wallet on the Sepolia testnet and a little Sepolia ETH for gas. Test tokens come from the faucet in your wallet page.</p>
+      <h1 style={{ fontSize: 44 }}>{title}</h1>
+      <ol className="stack" style={{ margin: 0, padding: 0, listStyle: "none", gap: 8, textAlign: "left", maxWidth: 560 }}>
+        <li><b>1. Get a wallet.</b> <a href="https://metamask.io/download/" target="_blank" rel="noreferrer">Install MetaMask</a> (free browser extension).</li>
+        <li><b>2. Get free Sepolia ETH</b> for gas from a faucet, such as <a href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank" rel="noreferrer">Google's Sepolia faucet</a>.</li>
+        <li><b>3. Connect here</b>, then get free test tUSD on the Wallet page. No real money is used.</li>
+      </ol>
       <div className="row" style={{ justifyContent: "center" }}>
         {w.hasWallet ? <button className="btn" onClick={() => w.connect().catch(() => {})}>Connect wallet</button> : <a className="btn" href="https://metamask.io/download/" target="_blank" rel="noreferrer">Install MetaMask</a>}
         <Link className="btn ghost" to="/demo">Try the demo instead</Link>
