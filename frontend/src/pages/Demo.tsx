@@ -22,7 +22,7 @@ const shuffle = <T,>(a: T[]) => a.map((v) => [Math.random(), v] as const).sort((
 export function clueError(clue: string, secret?: string) {
   const c = clue.trim();
   if (!c) return "";
-  if (/s/.test(c)) return "One word only, no spaces.";
+  if (/\s/.test(c)) return "One word only, no spaces.";
   if (!/^[A-Za-z][A-Za-z'-]*$/.test(c)) return "Letters only.";
   if (secret && c.toUpperCase().includes(secret.toUpperCase())) return "You can't say the secret word!";
   return "";
@@ -73,7 +73,7 @@ function DemoRound({ onPlayAgain }: { onPlayAgain: () => void }) {
     v[pick]++;
     for (let s = 1; s < 4; s++) {
       // Crew bots usually spot the vague clue; the imposter bot votes for someone else.
-      const target = s === setup.imposter ? [0, 1, 2, 3].filter((x) => x !== s)[rnd(3)] : Math.random() < 0.7 && setup.imposter !== s ? setup.imposter : [0, 1, 2, 3].filter((x) => x !== s)[rnd(3)];
+      const target = s === setup.imposter ? [0, 1, 2, 3].filter((x) => x !== s)[rnd(3)] : Math.random() < (setup.imposter === 0 ? 0.4 : 0.7) && setup.imposter !== s ? setup.imposter : [0, 1, 2, 3].filter((x) => x !== s)[rnd(3)];
       v[target]++;
     }
     setVotes(v); setStage("reveal");
