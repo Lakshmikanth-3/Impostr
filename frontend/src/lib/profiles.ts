@@ -15,7 +15,8 @@ export const NAME_RE = /^[A-Za-z0-9 _.-]{2,16}$/;
 
 export function fallbackProfile(address: string): Profile {
   const kind = KINDS[parseInt(address.slice(-2), 16) % KINDS.length];
-  return { address, name: CHARACTER_NAMES[kind], kind, verified: false };
+  // Add a short address tag so two players with the same character can be told apart.
+  return { address, name: `${CHARACTER_NAMES[kind]} ${address.slice(2, 5).toUpperCase()}`, kind, verified: false };
 }
 
 const message = (address: string, name: string, kind: string, ts: number) =>
