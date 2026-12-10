@@ -1,4 +1,4 @@
-import type { Kind } from "../components/Avatar";
+import type { Kind } from "../lib/characters";
 
 export const HOW_TO: { t: string; d: string; kind: Kind }[] = [
   { t: "Join the table", d: "4 to 10 players put in the same test stake. It goes into a yield vault.", kind: "detective" },

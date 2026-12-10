@@ -4,7 +4,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { verifyMessage, type JsonRpcSigner } from "ethers";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./config";
-import { CHARACTER_NAMES, KINDS, type Kind } from "../components/Avatar";
+import { CHARACTER_NAMES, KINDS, type Kind } from "./characters";
 
 export type Profile = { address: string; name: string; kind: Kind; verified: boolean };
 

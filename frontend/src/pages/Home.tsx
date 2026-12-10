@@ -33,7 +33,8 @@ function LiveRooms() {
     </section>
   );
 }
-import { Avatar, CHARACTER_NAMES, KINDS } from "../components/Avatar";
+import { Avatar } from "../components/Avatar";
+import { CHARACTER_NAMES, KINDS } from "../lib/characters";
 import { FAQ, HOW_TO } from "./content";
 
 const BG = ["var(--butter)", "var(--mint)", "var(--sky)", "var(--pink)", "var(--lilac)", "var(--peach)", "var(--butter)", "var(--mint)"];
