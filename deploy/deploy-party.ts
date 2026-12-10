@@ -1,0 +1,29 @@
+import fs from "node:fs";
+import { vars } from "hardhat/config";
+import { DeployFunction } from "hardhat-deploy/types";
+import { HardhatRuntimeEnvironment } from "hardhat/types";
+
+// The party game (4-10 players) on Zama's official testnet cUSDT, sharing the deployed USDT yield vault
+// (each game holds its own vault shares, so games never mix funds).
+// Run with: npx hardhat deploy --network sepolia --tags PartyGame
+const USDT_MOCK = "0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0";
+const CUSDT_MOCK = "0x4E7B06D78965594eB5EF5414c357ca21E1554491";
+
+const func: DeployFunction = async function (hre: HardhatRuntimeEnvironment) {
+  if (hre.network.name !== "sepolia") throw new Error("The party game only deploys to Sepolia.");
+  if (!vars.has("PRIVATE_KEY") && !vars.has("MNEMONIC")) throw new Error("Set PRIVATE_KEY (or MNEMONIC) first.");
+  const { deployer } = await hre.getNamedAccounts();
+  const vault = await hre.deployments.get("MockYieldVaultUSDT");
+  const game = await hre.deployments.deploy("ImposterParty", {
+    from: deployer,
+    args: [USDT_MOCK, vault.address, CUSDT_MOCK, deployer],
+    log: true,
+  });
+  const file = "frontend/.env.local";
+  const keep = (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "").split(/\r?\n/).filter((l) => l && !l.startsWith("VITE_PARTY_"));
+  keep.push(`VITE_PARTY_GAME_ADDRESS=${game.address}`, `VITE_PARTY_DEPLOY_BLOCK=${game.receipt?.blockNumber ?? 0}`);
+  fs.writeFileSync(file, keep.join("\n") + "\n");
+  console.log("Added the party game to frontend/.env.local");
+};
+export default func;
+func.tags = ["PartyGame"];

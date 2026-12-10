@@ -10,7 +10,8 @@
     "export-abi": "node scripts/export-abi.mjs",
     "frontend": "npm --prefix frontend run dev",
     "deploy:aave": "hardhat deploy --network sepolia --tags AaveGame",
-    "deploy:cusdt": "hardhat deploy --network sepolia --tags CUSDTGame"
+    "deploy:cusdt": "hardhat deploy --network sepolia --tags CUSDTGame",
+    "deploy:party": "hardhat deploy --network sepolia --tags PartyGame"
   },
   "dependencies": {
     "@fhevm/mock-utils": "^0.4.2",
