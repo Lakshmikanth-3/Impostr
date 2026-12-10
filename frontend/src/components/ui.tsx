@@ -3,11 +3,11 @@ import type { Profile } from "../lib/profiles";
 import { AAVE_AVAILABLE, ETHERSCAN, MODE, OFFICIAL_CUSDT, SYM, setMode } from "../lib/config";
 import { short } from "../lib/format";
 
-export type TxState = { s: "wallet" | "pending" | "done"; hash?: string; label: string } | null;
+export type TxState = { s: "prep" | "wallet" | "pending" | "done"; hash?: string; label: string } | null;
 
 export function TxStatus({ tx }: { tx: TxState }) {
   if (!tx) return null;
-  const look = { wallet: ["WAITING", "var(--butter)", "Confirm in your wallet…"], pending: ["PENDING", "var(--sky)", "Sent. Waiting for Sepolia (about 12 s)"], done: ["DONE", "var(--mint)", "Confirmed"] }[tx.s];
+  const look = { prep: ["WORKING", "var(--lilac)", "Preparing (encrypting or fetching a proof). This can take up to 30 s…"], wallet: ["WAITING", "var(--butter)", "Confirm in your wallet…"], pending: ["PENDING", "var(--sky)", "Sent. Waiting for Sepolia (about 12 s)"], done: ["DONE", "var(--mint)", "Confirmed"] }[tx.s];
   return (
     <div className="txs" style={{ background: look[1] }} role="status" aria-live="polite">
       <b className="display" style={{ minWidth: 90 }}>{look[0]}</b>

@@ -17,10 +17,11 @@ export function useAction(reload: () => void) {
   const [err, setErr] = useState<string>();
   const run = async (label: string, fn: (step: TxStep) => Promise<unknown>) => {
     setErr(undefined);
-    try { await fn((s, h) => setTx({ s, hash: h, label })); reload(); }
-    catch (e) { setErr(friendlyError(e)); setTx(null); }
+    setTx({ s: "prep", label }); // busy at once, so a slow step (encryption, proofs) can't be clicked twice
+    try { await fn((s, h) => setTx({ s, hash: h, label })); reload(); return true; }
+    catch (e) { setErr(friendlyError(e)); setTx(null); return false; }
   };
-  return { tx, err, run, busy: !!tx && tx.s !== "done" };
+  return { tx, err, run, clearErr: () => setErr(undefined), busy: !!tx && tx.s !== "done" };
 }
 
 /** Profiles for a list of addresses; refetches when the local player saves a new one. */
