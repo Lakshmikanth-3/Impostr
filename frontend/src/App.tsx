@@ -4,6 +4,7 @@ import { Layout } from "./components/Layout";
 import { Home } from "./pages/Home";
 import { Play } from "./pages/Play";
 import { RoomPage } from "./pages/Room";
+import { PartyRoomPage } from "./pages/PartyRoom";
 import { Faq, HowToPlay, Privacy } from "./pages/Info";
 import { Leaderboard, Profile, WalletPage } from "./pages/Stats";
 import { Demo } from "./pages/Demo";
@@ -23,6 +24,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/play" element={<Play />} />
           <Route path="/room/:id" element={<RoomPage />} />
+          <Route path="/party/:id" element={<PartyRoomPage />} />
           <Route path="/how-to-play" element={<HowToPlay />} />
           <Route path="/faq" element={<Faq />} />
           <Route path="/privacy" element={<Privacy />} />

@@ -12,15 +12,15 @@ import { fallbackProfile, type Profile } from "../lib/profiles";
 import { IMPOSTER_CARD, wordAt } from "../lib/words";
 import { fmt, ZERO } from "../lib/format";
 
-function useNow() {
+export function useNow() {
   const [now, setNow] = useState(() => Date.now() / 1000);
   useEffect(() => { const t = setInterval(() => setNow(Date.now() / 1000), 1000); return () => clearInterval(t); }, []);
   return now;
 }
-const left = (deadline: number, now: number) => { const s = Math.max(0, Math.floor(deadline - now)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+export const left = (deadline: number, now: number) => { const s = Math.max(0, Math.floor(deadline - now)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
 /** Runs one contract action with status + friendly errors. */
-function useAction(reload: () => void) {
+export function useAction(reload: () => void) {
   const [tx, setTx] = useState<TxState>(null);
   const [err, setErr] = useState<string>();
   const run = async (label: string, fn: (step: TxStep) => Promise<unknown>) => {
@@ -64,14 +64,14 @@ function Seats({ room, profiles, me, highlight }: { room: R; profiles: Profile[]
 }
 
 /** The decrypted card is held in component state only: never persisted, logged or put in a URL. */
-function SecretCard({ roomId }: { roomId: bigint }) {
+export function SecretCard({ roomId, decrypt = decryptMyCard }: { roomId: bigint; decrypt?: typeof decryptMyCard }) {
   const w = useWallet();
   const [state, setState] = useState<"ready" | "unlocking" | "open">("ready");
   const [card, setCard] = useState<number>();
   const [err, setErr] = useState<string>();
   const open = async () => {
     setErr(undefined); setState("unlocking");
-    try { setCard(await decryptMyCard(await w.getSigner(), roomId)); setState("open"); }
+    try { setCard(await decrypt(await w.getSigner(), roomId)); setState("open"); }
     catch (e) { setErr(friendlyError(e)); setState("ready"); }
   };
   const imp = card === IMPOSTER_CARD;
