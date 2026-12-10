@@ -194,7 +194,7 @@ Who joined and their seat, the clue words, and who has voted (not for whom).
 
 ## 6. Testing
 
-The suite runs in the FHEVM Hardhat plugin's mock mode: `npm test`. **42 tests, all passing** (15 of them for the 4-10 player party game).
+The suite runs in the FHEVM Hardhat plugin's mock mode: `npm test`. **45 tests, all passing** (17 of them for the 4-10 player party game, plus a gas report). The frontend adds 22 vitest unit tests, and CI runs both suites, solhint, oxlint and the build on every push.
 
 | Area | What is tested |
 | --- | --- |
@@ -244,7 +244,7 @@ UX rules: no ciphertext handles or the word "decrypt" in the main flow; every wa
 | Item | Status |
 | --- | --- |
 | Contracts and ERC-7984 payouts (official cUSDT in the main game) | Done |
-| Test suite (42 tests) | Passing |
+| Test suite (45 contract + 22 frontend tests) | Passing in CI |
 | Sepolia deployment, all contracts source-verified on Sourcify | Done |
 | Full rounds on Sepolia (main cUSDT game, Aave LINK game, first tUSD game) | Passed |
 | React frontend wired to the contracts | Done |
@@ -288,7 +288,7 @@ UX rules: no ciphertext handles or the word "decrypt" in the main flow; every wa
 ```bash
 npm install
 npm run compile
-npm test                       # 42 tests in FHEVM mock mode
+npm test                       # 45 tests in FHEVM mock mode
 
 npx hardhat vars set PRIVATE_KEY   # testnet-only wallet with Sepolia ETH
 npm run deploy:cusdt           # main game on Zama's official cUSDT
