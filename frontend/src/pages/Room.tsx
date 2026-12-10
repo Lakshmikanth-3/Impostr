@@ -6,7 +6,7 @@ import { Avatar } from "../components/Avatar";
 import { ErrorBox, TxStatus } from "../components/ui";
 import { Reveal } from "../components/Reveal";
 import { NeedWallet } from "./Play";
-import { clueError } from "../lib/clues";
+import { MAX_CLUE_BYTES, clueBlock } from "../lib/clues";
 import { useWallet } from "../lib/wallet";
 import { cancelRoom, decryptMyCard, ensureAllowance, finalizeReveal, friendlyError, gameRead, getRoom, joinRoom, queryAll, requestReveal, seatOf, skipClue, submitClue, vote, type Room as R } from "../lib/game";
 import { fallbackProfile, type Profile } from "../lib/profiles";
@@ -46,14 +46,14 @@ function Seats({ room, profiles, me, highlight }: { room: R; profiles: Profile[]
 }
 
 /** The decrypted card is held in component state only: never persisted, logged or put in a URL. */
-export function SecretCard({ roomId, decrypt = decryptMyCard }: { roomId: bigint; decrypt?: typeof decryptMyCard }) {
+export function SecretCard({ roomId, decrypt = decryptMyCard, onOpen }: { roomId: bigint; decrypt?: typeof decryptMyCard; onOpen?: (card: number) => void }) {
   const w = useWallet();
   const [state, setState] = useState<"ready" | "unlocking" | "open">("ready");
   const [card, setCard] = useState<number>();
   const [err, setErr] = useState<string>();
   const open = async () => {
     setErr(undefined); setState("unlocking");
-    try { setCard(await decrypt(await w.getSigner(), roomId)); setState("open"); }
+    try { const c = await decrypt(await w.getSigner(), roomId); setCard(c); onOpen?.(c); setState("open"); }
     catch (e) { setErr(friendlyError(e)); setState("ready"); }
   };
   const imp = card === IMPOSTER_CARD;
@@ -86,6 +86,7 @@ export function Room() {
   const [settleTx, setSettleTx] = useState<string>();
   const [yieldPer, setYieldPer] = useState<bigint>(0n);
   const [clue, setClue] = useState("");
+  const [myCard, setMyCard] = useState<number>(); // set once you open your card; never stored
   const [pick, setPick] = useState<number>();
   const [confirm, setConfirm] = useState(false);
 
@@ -106,6 +107,7 @@ export function Room() {
   const profiles = room.players.map((a) => raw[a.toLowerCase()] ?? fallbackProfile(a));
   const me = seatOf(room, w.address);
   const sign = async () => w.getSigner();
+  const secret = myCard !== undefined && myCard !== IMPOSTER_CARD ? wordAt(myCard) : undefined;
 
   return (
     <div className="wrap stack" style={{ padding: "28px 24px", gap: 24 }}>
@@ -136,12 +138,20 @@ export function Room() {
               <Seats room={room} profiles={profiles} me={me} highlight={(i) => room.phase === "Clues" ? (room.clues[i] ? `“${room.clues[i]}”` : i < room.clueTurn ? "(skipped)" : i === room.clueTurn ? "thinking…" : "") : `“${room.clues[i] || "—"}” · ${room.hasVoted[i] ? "✓ voted" : "…"}`} />
               <span>Time left: <b>{left(room.phase === "Clues" ? room.clueDeadline : room.voteDeadline, now)}</b></span>
               {room.phase === "Clues" && me === room.clueTurn && (
-                <form className="row" onSubmit={(e) => { e.preventDefault(); act.run("Submit clue", async (st) => submitClue(await sign(), id, clue.trim(), st)).then(() => setClue("")); }}>
-                  <label htmlFor="clue">Your clue</label><input id="clue" value={clue} maxLength={24} onChange={(e) => setClue(e.target.value)} placeholder="One word" />
-                  <button className="btn" disabled={act.busy || !clue.trim() || !!clueError(clue) || new TextEncoder().encode(clue.trim()).length > 24}>Submit clue</button>
-                  {clueError(clue) && <b role="alert" style={{ color: "#C4262C", flexBasis: "100%" }}>{clueError(clue)}</b>}
-                  <span className="small" style={{ flexBasis: "100%" }}>One word. Don't say the secret word itself.</span>
+                myCard === undefined ? (
+                  <b>Reveal your card first (it's on the right). Then the clue box checks you never say your own word.</b>
+                ) : (
+                <form className="row" onSubmit={(e) => {
+                  e.preventDefault();
+                  const c = clue.trim(); // send exactly what passed the check
+                  if (act.busy || clueBlock(c, secret)) return;
+                  act.run("Submit clue", async (st) => submitClue(await sign(), id, c, st)).then((ok) => ok && setClue(""));
+                }}>
+                  <label htmlFor="clue">Your clue</label><input id="clue" value={clue} maxLength={MAX_CLUE_BYTES} onChange={(e) => setClue(e.target.value)} placeholder="One word" />
+                  <button className="btn" disabled={act.busy || !!clueBlock(clue, secret)}>Submit clue</button>
+                  {clue.trim() !== "" && clueBlock(clue, secret) && <b role="alert" style={{ color: "#C4262C", flexBasis: "100%" }}>{clueBlock(clue, secret)}</b>}
                 </form>
+                )
               )}
               {room.phase === "Clues" && now >= room.clueDeadline && <button className="btn ghost" disabled={act.busy} onClick={() => act.run("Skip missing clues", async (st) => skipClue(await sign(), id, st))}>Time's up: skip missing clues</button>}
               {room.phase === "Voting" && me >= 0 && !room.hasVoted[me] && now < room.voteDeadline && (
@@ -162,7 +172,7 @@ export function Room() {
               {room.phase === "Voting" && (room.votes === 4 || now >= room.voteDeadline) && <div><button className="btn" disabled={act.busy} onClick={() => act.run("Start the reveal", async (st) => requestReveal(await sign(), id, st))}>Start the reveal</button></div>}
             </section>
           </div>
-          {me >= 0 ? <SecretCard roomId={id} /> : <div className="panel">You're watching this room. Only the four seated players have cards.</div>}
+          {me >= 0 ? <SecretCard roomId={id} onOpen={setMyCard} /> : <div className="panel">You're watching this room. Only the four seated players have cards.</div>}
         </div>
       ) : null}
 

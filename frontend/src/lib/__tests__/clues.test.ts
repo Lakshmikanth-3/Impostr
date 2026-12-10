@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clueError } from "../clues";
+import { MAX_CLUE_BYTES, clueBlock, clueError } from "../clues";
 
 describe("clueError", () => {
   it("accepts one plain word", () => {
@@ -17,4 +17,11 @@ describe("clueError", () => {
     expect(clueError("Pizzas", "PIZZA")).toMatch(/secret/i);
   });
   it("lets the imposter (no secret) say anything valid", () => expect(clueError("pizza")).toBe(""));
+});
+
+describe("clueBlock (the guard every submit path uses)", () => {
+  it("blocks an empty clue with a message", () => expect(clueBlock("  ")).toMatch(/type/i));
+  it("blocks the secret word, so pressing Enter can't send it", () => expect(clueBlock("Vampires", "VAMPIRE")).toMatch(/secret/i));
+  it("blocks clues over the contract's byte limit", () => expect(clueBlock("a".repeat(MAX_CLUE_BYTES + 1))).toMatch(/too long/i));
+  it("lets a valid clue through", () => expect(clueBlock("fangs", "VAMPIRE")).toBe(""));
 });
