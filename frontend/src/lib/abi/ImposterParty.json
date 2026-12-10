@@ -1,0 +1,1144 @@
+[
+ {
+  "inputs": [
+   {
+    "internalType": "contract IERC20",
+    "name": "token_",
+    "type": "address"
+   },
+   {
+    "internalType": "contract IERC4626",
+    "name": "vault_",
+    "type": "address"
+   },
+   {
+    "internalType": "contract IERC7984ERC20Wrapper",
+    "name": "cToken_",
+    "type": "address"
+   },
+   {
+    "internalType": "address",
+    "name": "treasury_",
+    "type": "address"
+   }
+  ],
+  "stateMutability": "nonpayable",
+  "type": "constructor"
+ },
+ {
+  "inputs": [],
+  "name": "AlreadyJoined",
+  "type": "error"
+ },
+ {
+  "inputs": [],
+  "name": "AlreadyVoted",
+  "type": "error"
+ },
+ {
+  "inputs": [],
+  "name": "BadSize",
+  "type": "error"
+ },
+ {
+  "inputs": [],
+  "name": "BadStake",
+  "type": "error"
+ },
+ {
+  "inputs": [],
+  "name": "ClueTooLong",
+  "type": "error"
+ },
+ {
+  "inputs": [],
+  "name": "Eliminated_",
+  "type": "error"
+ },
+ {
+  "inputs": [],
+  "name": "InvalidKMSSignatures",
+  "type": "error"
+ },
+ {
+  "inputs": [],
+  "name": "NotEnoughPlayers",
+  "type": "error"
+ },
+ {
+  "inputs": [],
+  "name": "NotPlayer",
+  "type": "error"
+ },
+ {
+  "inputs": [],
+  "name": "NotYourTurn",
+  "type": "error"
+ },
+ {
+  "inputs": [],
+  "name": "ReentrancyGuardReentrantCall",
+  "type": "error"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "address",
+    "name": "token",
+    "type": "address"
+   }
+  ],
+  "name": "SafeERC20FailedOperation",
+  "type": "error"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "bytes32",
+    "name": "handle",
+    "type": "bytes32"
+   },
+   {
+    "internalType": "address",
+    "name": "sender",
+    "type": "address"
+   }
+  ],
+  "name": "SenderNotAllowedToUseHandle",
+  "type": "error"
+ },
+ {
+  "inputs": [],
+  "name": "TooEarly",
+  "type": "error"
+ },
+ {
+  "inputs": [],
+  "name": "TooLate",
+  "type": "error"
+ },
+ {
+  "inputs": [],
+  "name": "WrongPhase",
+  "type": "error"
+ },
+ {
+  "inputs": [],
+  "name": "ZamaProtocolUnsupported",
+  "type": "error"
+ },
+ {
+  "anonymous": false,
+  "inputs": [
+   {
+    "indexed": true,
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   }
+  ],
+  "name": "Cancelled",
+  "type": "event"
+ },
+ {
+  "anonymous": false,
+  "inputs": [
+   {
+    "indexed": true,
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint8",
+    "name": "round",
+    "type": "uint8"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint8",
+    "name": "seat",
+    "type": "uint8"
+   },
+   {
+    "indexed": false,
+    "internalType": "string",
+    "name": "clue",
+    "type": "string"
+   }
+  ],
+  "name": "ClueSubmitted",
+  "type": "event"
+ },
+ {
+  "anonymous": false,
+  "inputs": [
+   {
+    "indexed": true,
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint8",
+    "name": "players",
+    "type": "uint8"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint8",
+    "name": "imposters",
+    "type": "uint8"
+   }
+  ],
+  "name": "Dealt",
+  "type": "event"
+ },
+ {
+  "anonymous": false,
+  "inputs": [
+   {
+    "indexed": true,
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint8",
+    "name": "seat",
+    "type": "uint8"
+   },
+   {
+    "indexed": false,
+    "internalType": "bool",
+    "name": "wasImposter",
+    "type": "bool"
+   }
+  ],
+  "name": "Eliminated",
+  "type": "event"
+ },
+ {
+  "anonymous": false,
+  "inputs": [
+   {
+    "indexed": true,
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   },
+   {
+    "indexed": false,
+    "internalType": "bool",
+    "name": "crewWon",
+    "type": "bool"
+   }
+  ],
+  "name": "GameOver",
+  "type": "event"
+ },
+ {
+  "anonymous": false,
+  "inputs": [
+   {
+    "indexed": true,
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint8",
+    "name": "seat",
+    "type": "uint8"
+   },
+   {
+    "indexed": true,
+    "internalType": "address",
+    "name": "player",
+    "type": "address"
+   }
+  ],
+  "name": "PlayerJoined",
+  "type": "event"
+ },
+ {
+  "anonymous": false,
+  "inputs": [
+   {
+    "indexed": false,
+    "internalType": "bytes32[]",
+    "name": "handlesList",
+    "type": "bytes32[]"
+   },
+   {
+    "indexed": false,
+    "internalType": "bytes",
+    "name": "abiEncodedCleartexts",
+    "type": "bytes"
+   }
+  ],
+  "name": "PublicDecryptionVerified",
+  "type": "event"
+ },
+ {
+  "anonymous": false,
+  "inputs": [
+   {
+    "indexed": true,
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   },
+   {
+    "indexed": true,
+    "internalType": "address",
+    "name": "host",
+    "type": "address"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint256",
+    "name": "stake",
+    "type": "uint256"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint8",
+    "name": "maxPlayers",
+    "type": "uint8"
+   }
+  ],
+  "name": "RoomCreated",
+  "type": "event"
+ },
+ {
+  "anonymous": false,
+  "inputs": [
+   {
+    "indexed": true,
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint8",
+    "name": "imposter1",
+    "type": "uint8"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint8",
+    "name": "imposter2",
+    "type": "uint8"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint8",
+    "name": "wordIndex",
+    "type": "uint8"
+   },
+   {
+    "indexed": false,
+    "internalType": "bool",
+    "name": "crewWon",
+    "type": "bool"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint256",
+    "name": "yieldPerWinner",
+    "type": "uint256"
+   }
+  ],
+  "name": "Settled",
+  "type": "event"
+ },
+ {
+  "anonymous": false,
+  "inputs": [
+   {
+    "indexed": true,
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint8",
+    "name": "voteRound",
+    "type": "uint8"
+   }
+  ],
+  "name": "TallyRequested",
+  "type": "event"
+ },
+ {
+  "anonymous": false,
+  "inputs": [
+   {
+    "indexed": true,
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint8",
+    "name": "voteRound",
+    "type": "uint8"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint8",
+    "name": "eliminated",
+    "type": "uint8"
+   }
+  ],
+  "name": "VoteResult",
+  "type": "event"
+ },
+ {
+  "anonymous": false,
+  "inputs": [
+   {
+    "indexed": true,
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint8",
+    "name": "seat",
+    "type": "uint8"
+   }
+  ],
+  "name": "Voted",
+  "type": "event"
+ },
+ {
+  "inputs": [],
+  "name": "CLUE_DURATION",
+  "outputs": [
+   {
+    "internalType": "uint64",
+    "name": "",
+    "type": "uint64"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "IMPOSTER_CARD",
+  "outputs": [
+   {
+    "internalType": "uint8",
+    "name": "",
+    "type": "uint8"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "LOBBY_DURATION",
+  "outputs": [
+   {
+    "internalType": "uint64",
+    "name": "",
+    "type": "uint64"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "MAX_CLUE_BYTES",
+  "outputs": [
+   {
+    "internalType": "uint256",
+    "name": "",
+    "type": "uint256"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "MAX_CLUE_ROUNDS",
+  "outputs": [
+   {
+    "internalType": "uint8",
+    "name": "",
+    "type": "uint8"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "MAX_PLAYERS",
+  "outputs": [
+   {
+    "internalType": "uint8",
+    "name": "",
+    "type": "uint8"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "MIN_PLAYERS",
+  "outputs": [
+   {
+    "internalType": "uint8",
+    "name": "",
+    "type": "uint8"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "NONE",
+  "outputs": [
+   {
+    "internalType": "uint8",
+    "name": "",
+    "type": "uint8"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "VOTE_DURATION",
+  "outputs": [
+   {
+    "internalType": "uint64",
+    "name": "",
+    "type": "uint64"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "WORD_COUNT",
+  "outputs": [
+   {
+    "internalType": "uint8",
+    "name": "",
+    "type": "uint8"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "cToken",
+  "outputs": [
+   {
+    "internalType": "contract IERC7984ERC20Wrapper",
+    "name": "",
+    "type": "address"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   }
+  ],
+  "name": "cancelRoom",
+  "outputs": [],
+  "stateMutability": "nonpayable",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "confidentialProtocolId",
+  "outputs": [
+   {
+    "internalType": "uint256",
+    "name": "",
+    "type": "uint256"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "stake",
+    "type": "uint256"
+   },
+   {
+    "internalType": "uint8",
+    "name": "maxPlayers",
+    "type": "uint8"
+   }
+  ],
+  "name": "createRoom",
+  "outputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   }
+  ],
+  "stateMutability": "nonpayable",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   }
+  ],
+  "name": "finalHandles",
+  "outputs": [
+   {
+    "internalType": "bytes32[]",
+    "name": "h",
+    "type": "bytes32[]"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   },
+   {
+    "internalType": "bytes",
+    "name": "cleartexts",
+    "type": "bytes"
+   },
+   {
+    "internalType": "bytes",
+    "name": "proof",
+    "type": "bytes"
+   }
+  ],
+  "name": "finalizeGame",
+  "outputs": [],
+  "stateMutability": "nonpayable",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   },
+   {
+    "internalType": "bytes",
+    "name": "cleartexts",
+    "type": "bytes"
+   },
+   {
+    "internalType": "bytes",
+    "name": "proof",
+    "type": "bytes"
+   }
+  ],
+  "name": "finalizeRole",
+  "outputs": [],
+  "stateMutability": "nonpayable",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   },
+   {
+    "internalType": "bytes",
+    "name": "cleartexts",
+    "type": "bytes"
+   },
+   {
+    "internalType": "bytes",
+    "name": "proof",
+    "type": "bytes"
+   }
+  ],
+  "name": "finalizeTally",
+  "outputs": [],
+  "stateMutability": "nonpayable",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   }
+  ],
+  "name": "getClues",
+  "outputs": [
+   {
+    "internalType": "string[10][5]",
+    "name": "",
+    "type": "string[10][5]"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   }
+  ],
+  "name": "getMyCard",
+  "outputs": [
+   {
+    "internalType": "euint8",
+    "name": "",
+    "type": "bytes32"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   }
+  ],
+  "name": "getRoom",
+  "outputs": [
+   {
+    "components": [
+     {
+      "internalType": "enum ImposterParty.Phase",
+      "name": "phase",
+      "type": "uint8"
+     },
+     {
+      "internalType": "address",
+      "name": "host",
+      "type": "address"
+     },
+     {
+      "internalType": "uint8",
+      "name": "maxPlayers",
+      "type": "uint8"
+     },
+     {
+      "internalType": "uint8",
+      "name": "joined",
+      "type": "uint8"
+     },
+     {
+      "internalType": "uint8",
+      "name": "numImposters",
+      "type": "uint8"
+     },
+     {
+      "internalType": "uint8",
+      "name": "aliveCount",
+      "type": "uint8"
+     },
+     {
+      "internalType": "uint8",
+      "name": "impostersCaught",
+      "type": "uint8"
+     },
+     {
+      "internalType": "uint8",
+      "name": "clueRound",
+      "type": "uint8"
+     },
+     {
+      "internalType": "uint8",
+      "name": "cluesBeforeVote",
+      "type": "uint8"
+     },
+     {
+      "internalType": "uint8",
+      "name": "clueTurn",
+      "type": "uint8"
+     },
+     {
+      "internalType": "uint8",
+      "name": "voteRound",
+      "type": "uint8"
+     },
+     {
+      "internalType": "uint8",
+      "name": "maxVoteRounds",
+      "type": "uint8"
+     },
+     {
+      "internalType": "uint8",
+      "name": "votes",
+      "type": "uint8"
+     },
+     {
+      "internalType": "uint8",
+      "name": "lastEliminated",
+      "type": "uint8"
+     },
+     {
+      "internalType": "bool",
+      "name": "lastWasImposter",
+      "type": "bool"
+     },
+     {
+      "internalType": "bool",
+      "name": "crewWon",
+      "type": "bool"
+     },
+     {
+      "internalType": "uint8",
+      "name": "revealedImp1",
+      "type": "uint8"
+     },
+     {
+      "internalType": "uint8",
+      "name": "revealedImp2",
+      "type": "uint8"
+     },
+     {
+      "internalType": "uint8",
+      "name": "revealedWord",
+      "type": "uint8"
+     },
+     {
+      "internalType": "uint64",
+      "name": "lobbyDeadline",
+      "type": "uint64"
+     },
+     {
+      "internalType": "uint64",
+      "name": "phaseDeadline",
+      "type": "uint64"
+     },
+     {
+      "internalType": "uint256",
+      "name": "stake",
+      "type": "uint256"
+     },
+     {
+      "internalType": "uint256",
+      "name": "shares",
+      "type": "uint256"
+     },
+     {
+      "internalType": "address[10]",
+      "name": "players",
+      "type": "address[10]"
+     },
+     {
+      "internalType": "bool[10]",
+      "name": "eliminated",
+      "type": "bool[10]"
+     },
+     {
+      "internalType": "bool[10]",
+      "name": "hasVoted",
+      "type": "bool[10]"
+     },
+     {
+      "internalType": "uint8[10]",
+      "name": "lastTally",
+      "type": "uint8[10]"
+     }
+    ],
+    "internalType": "struct ImposterParty.RoomView",
+    "name": "v",
+    "type": "tuple"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint8",
+    "name": "n",
+    "type": "uint8"
+   }
+  ],
+  "name": "impostersFor",
+  "outputs": [
+   {
+    "internalType": "uint8",
+    "name": "",
+    "type": "uint8"
+   }
+  ],
+  "stateMutability": "pure",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   }
+  ],
+  "name": "joinRoom",
+  "outputs": [],
+  "stateMutability": "nonpayable",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "nextRoomId",
+  "outputs": [
+   {
+    "internalType": "uint256",
+    "name": "",
+    "type": "uint256"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   }
+  ],
+  "name": "requestTally",
+  "outputs": [],
+  "stateMutability": "nonpayable",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   }
+  ],
+  "name": "roleHandle",
+  "outputs": [
+   {
+    "internalType": "bytes32[]",
+    "name": "h",
+    "type": "bytes32[]"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   },
+   {
+    "internalType": "address",
+    "name": "player",
+    "type": "address"
+   }
+  ],
+  "name": "seatOf",
+  "outputs": [
+   {
+    "internalType": "int8",
+    "name": "",
+    "type": "int8"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   }
+  ],
+  "name": "skipClue",
+  "outputs": [],
+  "stateMutability": "nonpayable",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   }
+  ],
+  "name": "startGame",
+  "outputs": [],
+  "stateMutability": "nonpayable",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   },
+   {
+    "internalType": "string",
+    "name": "clue",
+    "type": "string"
+   }
+  ],
+  "name": "submitClue",
+  "outputs": [],
+  "stateMutability": "nonpayable",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   }
+  ],
+  "name": "tallyHandles",
+  "outputs": [
+   {
+    "internalType": "bytes32[]",
+    "name": "h",
+    "type": "bytes32[]"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "token",
+  "outputs": [
+   {
+    "internalType": "contract IERC20",
+    "name": "",
+    "type": "address"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "treasury",
+  "outputs": [
+   {
+    "internalType": "address",
+    "name": "",
+    "type": "address"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "vault",
+  "outputs": [
+   {
+    "internalType": "contract IERC4626",
+    "name": "",
+    "type": "address"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   },
+   {
+    "internalType": "externalEuint8",
+    "name": "encVote",
+    "type": "bytes32"
+   },
+   {
+    "internalType": "bytes",
+    "name": "proof",
+    "type": "bytes"
+   }
+  ],
+  "name": "vote",
+  "outputs": [],
+  "stateMutability": "nonpayable",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint8",
+    "name": "n",
+    "type": "uint8"
+   }
+  ],
+  "name": "voteRoundsFor",
+  "outputs": [
+   {
+    "internalType": "uint8",
+    "name": "",
+    "type": "uint8"
+   }
+  ],
+  "stateMutability": "pure",
+  "type": "function"
+ }
+]
