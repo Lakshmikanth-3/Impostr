@@ -28,3 +28,4 @@ dist-ssr
 !.env.example
 
 .e2e-wallets.json
+.e2e-party-wallets.json

@@ -1,0 +1,146 @@
+// Full party game (4-10 players) on real Sepolia with the real Zama relayer and KMS.
+//   npm run e2e:party            10 players (default)
+//   npm run e2e:party -- 6       any size from 4 to 10
+// Player 1 is your PRIVATE_KEY wallet; the others are throwaway test wallets it tops up with a little
+// Sepolia ETH. Their keys are kept in .e2e-party-wallets.json (git-ignored) and reused by `npm run bots -- <room> --party`.
+// The script plays the real game flow: 2 clue rounds, then votes. In the first vote everyone wrongly
+// votes out a crew member; after that the crew votes for the imposters until all are caught.
+import fs from "node:fs";
+import { execSync } from "node:child_process";
+import { Contract, JsonRpcProvider, Wallet, formatEther, parseEther, parseUnits, formatUnits } from "ethers";
+import { MemoryStorage, ZamaSDK } from "@zama-fhe/sdk";
+import { createConfig } from "@zama-fhe/sdk/ethers";
+import { node } from "@zama-fhe/sdk/node";
+import { sepolia } from "@zama-fhe/sdk/chains";
+
+const N = Number(process.argv.slice(2).find((a) => /^\d+$/.test(a)) ?? 10);
+if (N < 4 || N > 10) { console.log("Players must be 4-10"); process.exit(1); }
+const here = new URL("..", import.meta.url);
+const dep = (name) => JSON.parse(fs.readFileSync(new URL(`../deployments/sepolia/${name}.json`, here), "utf8"));
+const RPC = process.env.SEPOLIA_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
+const provider = new JsonRpcProvider(RPC, 11155111, { staticNetwork: true });
+const G = dep("ImposterParty");
+const USDT = "0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0";
+const CUSDT = "0x4E7B06D78965594eB5EF5414c357ca21E1554491";
+const ERC20 = ["function balanceOf(address) view returns (uint256)", "function approve(address,uint256) returns (bool)", "function mint(address,uint256)"];
+const CT = ["function confidentialBalanceOf(address) view returns (bytes32)"];
+const IMPOSTER_CARD = 255n, NONE = 255;
+const PHASE = ["None", "Lobby", "Clues", "Voting", "Tallying", "RoleReveal", "FinalReveal", "Settled", "Cancelled"];
+
+const chain = { ...sepolia, network: RPC };
+const zama = (signer) => {
+  const storage = new MemoryStorage();
+  return new ZamaSDK(createConfig({ chains: [chain], signer, relayers: { [chain.id]: node() }, storage, permitStorage: storage, telemetry: "off" }));
+};
+async function retry(label, fn, tries = 10) {
+  for (let i = 1; ; i++) {
+    try { return await fn(); }
+    catch (e) {
+      if (i >= tries) throw e;
+      console.log(`  ${label}: not ready yet (${(e.shortMessage ?? e.message).slice(0, 80)}). Retrying…`);
+      await new Promise((r) => setTimeout(r, 8000));
+    }
+  }
+}
+
+const key = process.env.PRIVATE_KEY ?? execSync("npx hardhat vars get PRIVATE_KEY", { cwd: new URL("..", here) }).toString().trim();
+const funder = new Wallet(key.replace(/^(0x)?/, "0x"), provider);
+const store = new URL(".e2e-party-wallets.json", here);
+const keys = fs.existsSync(store) ? JSON.parse(fs.readFileSync(store, "utf8")) : [];
+while (keys.length < 9) keys.push(Wallet.createRandom().privateKey);
+fs.writeFileSync(store, JSON.stringify(keys));
+const players = [funder, ...keys.slice(0, N - 1).map((k) => new Wallet(k, provider))];
+
+const tx = async (label, p) => {
+  const sent = await p;
+  const r = await sent.wait();
+  console.log(`  ${label}: ${sent.hash} (gas ${r.gasUsed})`);
+  return r;
+};
+const call = async (c, fn, ...args) => c[fn](...args, { gasLimit: ((await c[fn].estimateGas(...args)) * 3n) / 2n });
+const game = (w) => new Contract(G.address, G.abi, w);
+const token = (w) => new Contract(USDT, ERC20, w);
+const stake = parseUnits("5", 6);
+
+console.log(`Party game with ${N} players. Funder ${funder.address}: ${formatEther(await provider.getBalance(funder.address))} ETH`);
+console.log("1. Gas, tokens and approvals");
+for (const p of players.slice(1))
+  if ((await provider.getBalance(p.address)) < parseEther("0.002")) await tx(`fund ${p.address.slice(0, 8)}`, funder.sendTransaction({ to: p.address, value: parseEther("0.004") }));
+for (const [i, p] of players.entries()) {
+  if ((await token(p).balanceOf(p.address)) < stake) await tx(`P${i + 1} mint USDT`, call(token(p), "mint", p.address, parseUnits("100", 6)));
+  await tx(`P${i + 1} approve`, call(token(p), "approve", G.address, stake));
+}
+
+console.log("2. Create a room for", N, "and join");
+const created = await tx("createRoom", call(game(funder), "createRoom", stake, N));
+const id = created.logs.map((l) => { try { return game(funder).interface.parseLog(l); } catch { return null; } }).find((e) => e?.name === "RoomCreated").args.roomId;
+for (const [i, p] of players.entries()) await tx(`P${i + 1} join`, call(game(p), "joinRoom", id));
+let room = await game(funder).getRoom(id);
+console.log(`  dealt: ${room.numImposters} imposter(s), up to ${room.maxVoteRounds} vote rounds`);
+
+console.log("3. Each player decrypts only their own card");
+const sdks = players.map(zama);
+const cards = [];
+for (const [i, p] of players.entries()) {
+  const handle = await game(p).getMyCard(id);
+  const out = await retry(`P${i + 1} card`, () => sdks[i].decryption.decryptValues([{ encryptedValue: handle, contractAddress: G.address }]));
+  cards.push(BigInt(out[handle]));
+}
+const imps = cards.map((c, i) => (c === IMPOSTER_CARD ? i : -1)).filter((i) => i >= 0);
+const crew = cards.map((_, i) => i).filter((i) => !imps.includes(i));
+console.log(`  imposters at seats ${imps.join(", ")}; the crew's word index is ${cards[crew[0]]}`);
+if (imps.length !== Number(room.numImposters) || new Set(crew.map((i) => cards[i])).size !== 1) throw new Error("bad deal");
+
+let voteNo = 0;
+for (let guard = 0; guard < 20; guard++) {
+  room = await game(funder).getRoom(id);
+  const phase = PHASE[Number(room.phase)];
+  if (phase === "Clues") {
+    const seat = Number(room.clueTurn);
+    await tx(`round ${room.clueRound} clue by P${seat + 1}`, call(game(players[seat]), "submitClue", id, `clue${room.clueRound}${seat}`));
+    guard--; // clues don't count toward the guard
+    continue;
+  }
+  if (phase === "Voting") {
+    voteNo++;
+    const alive = (i) => !room.eliminated[i];
+    const target = voteNo === 1 ? crew.find(alive) : imps.find(alive);
+    console.log(`4.${voteNo} Encrypted votes: everyone votes for seat ${target} (${imps.includes(target) ? "an imposter" : "a crew member"})`);
+    for (const [i, p] of players.entries()) {
+      if (!alive(i)) continue;
+      const enc = await retry(`P${i + 1} encrypt`, () => sdks[i].encrypt({ values: [{ type: "euint8", value: BigInt(i === target ? (target + 1) % N : target) }], contractAddress: G.address, userAddress: p.address }));
+      await tx(`P${i + 1} vote`, call(game(p), "vote", id, enc.encryptedValues[0], enc.inputProof));
+    }
+    await tx("requestTally", call(game(funder), "requestTally", id));
+    const t = await retry("tally decrypt", async () => sdks[0].decryption.decryptPublicValues([...(await game(funder).tallyHandles(id))]));
+    await tx("finalizeTally (KMS proof checked)", call(game(funder), "finalizeTally", id, t.abiEncodedClearValues, t.decryptionProof));
+    room = await game(funder).getRoom(id);
+    console.log(`  totals ${[...room.lastTally].slice(0, N).join("-")} → out: ${Number(room.lastEliminated) === NONE ? "nobody (tie)" : "seat " + room.lastEliminated}`);
+    continue;
+  }
+  if (phase === "RoleReveal") {
+    const r = await retry("role decrypt", async () => sdks[0].decryption.decryptPublicValues([...(await game(funder).roleHandle(id))]));
+    await tx("finalizeRole (KMS proof checked)", call(game(funder), "finalizeRole", id, r.abiEncodedClearValues, r.decryptionProof));
+    room = await game(funder).getRoom(id);
+    console.log(`  seat ${room.lastEliminated} was ${room.lastWasImposter ? "an IMPOSTER" : "crew"}; ${room.aliveCount} players still in`);
+    continue;
+  }
+  if (phase === "FinalReveal") {
+    console.log(`5. Game over after ${room.voteRound} vote round(s): ${room.crewWon ? "CREW WINS" : "IMPOSTERS WIN"}`);
+    const f = await retry("final decrypt", async () => sdks[0].decryption.decryptPublicValues([...(await game(funder).finalHandles(id))]));
+    const done = await tx("finalizeGame (KMS proof checked, payouts)", call(game(funder), "finalizeGame", id, f.abiEncodedClearValues, f.decryptionProof));
+    const ev = done.logs.map((l) => { try { return game(funder).interface.parseLog(l); } catch { return null; } }).find((e) => e?.name === "Settled");
+    console.log("  Settled:", Object.entries(ev.args.toObject()).map(([k, v]) => `${k}=${v}`).join(" "));
+    console.log("6. Private cUSDT balances (all rounds so far)");
+    const ct = new Contract(CUSDT, CT, provider);
+    for (const [i, p] of players.entries()) {
+      const h = await ct.confidentialBalanceOf(p.address);
+      const out = await retry(`P${i + 1} balance`, () => sdks[i].decryption.decryptValues([{ encryptedValue: h, contractAddress: CUSDT }]));
+      console.log(`  P${i + 1}${imps.includes(i) ? " (imposter)" : ""}: ${formatUnits(out[h], 6)} cUSDT`);
+    }
+    console.log(`\nPASS. ${N} players, room ${id}, settlement tx: https://sepolia.etherscan.io/tx/${done.hash}`);
+    process.exit(0);
+  }
+  throw new Error("unexpected phase " + phase);
+}
+throw new Error("game did not finish");
