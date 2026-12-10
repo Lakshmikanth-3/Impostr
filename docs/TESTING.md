@@ -68,3 +68,17 @@ The first try used Aave's USDC. It failed at `joinRoom` with Aave error 51 (supp
 - Votes 0-0-3-1, crew won, `yieldPerWinner=180344` (simulated vault rate).
 - Decrypted cUSDT: imposter 5.0, crew 5.180344 each.
 - Settlement tx: [0x9cef7c39…08108](https://sepolia.etherscan.io/tx/0x9cef7c398209450fa3d54b85508a06af6bcb242ec4d0b29b73377205b0708108)
+
+## Party game, 10 players on Sepolia
+
+`cd frontend && npm run e2e:party` (resumed with `-- 10 --room 2` after a script timeout), 2026-12-11, room 2 of [ImposterParty](https://sepolia.etherscan.io/address/0x8F41587343af436FF92113C80529Fe5b062cD4C3): **PASS**.
+
+- 10 players joined; 2 imposters dealt (seats 0 and 4); each player decrypted only their own card.
+- 2 clue rounds, then vote 1: totals 0-9-1-0-…, seat 1 out, role revealed with proof: **crew**.
+- Clue round 3, vote 2: seat 0 out, **imposter**. Clue round 4, vote 3: seat 4 out, **imposter**. Crew wins after 3 vote rounds.
+- Payouts as encrypted cUSDT: each of the 8 crew got 5 + 0.776157, both imposters 5.0 (decrypted by each player).
+- Settlement tx: [0x2bf73c08…5cc9](https://sepolia.etherscan.io/tx/0x2bf73c085d0340002365d4308188e48e84e2132e90db0ce913a0cbdc5db05cc9)
+
+Contract tests: 15 for `ImposterParty` (`test/ImposterParty.ts`): deals at 4/7/8/10 players, two imposters never on one seat, card privacy, 2 clue rounds before the first vote, an eliminated player skipped and unable to vote, ties, crew and imposter wins with payouts, early start, cancel, and a forged tally rejected.
+
+Bug found on Sepolia: Zama's test USDT, like mainnet USDT, refuses to change one non-zero allowance to another. The app and scripts now reset a leftover allowance to 0 first.

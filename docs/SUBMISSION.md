@@ -22,15 +22,15 @@ Deadline: December 14, 2026, 23:59 AOE.
 
 1. **0:00 Hook (15 s).** "Four players. One imposter. Nobody, not even the contract's deployer, knows who it is."
 2. **0:15 The game (30 s).** Show the landing page and How to Play: secret word, clues, vote, yield.
-3. **0:45 Live round (75 s).** "Find me a game" or create a room; the other seats fill (friends, or the bots script). Reveal your card (wallet signature, then the word). Give clues. Seal a vote and point out that only "voted" is public. Mention the imposter and word come from on-chain encrypted randomness (`FHE.randEuint8`).
+3. **0:45 Live round (75 s).** Party game: pick the table size (4-10), "Find me a game" or create a room; the other seats fill (friends, or the bots script). Reveal your card (wallet signature, then the word). Give clues. Seal a vote and point out that only "voted" is public. Show a player voted out and only their role revealed, then the next clue round. Mention the imposter and word come from on-chain encrypted randomness (`FHE.randEuint8`).
 4. **2:00 The reveal (30 s).** Press "Verify the result": the contract checks the KMS decryption proof before anything is shown. Play the reveal.
 5. **2:30 Privacy and payouts (20 s).** Wallet page: decrypt your private **cUSDT** payout, Zama's official ERC-7984 confidential USDT from the Sepolia token registry. Flip the Yield source switch to show the real Aave yield (LINK) game. Say plainly that the USDT game's yield is simulated and the Aave one is real testnet interest.
 6. **2:50 Close (10 s).** GitHub link and the disclaimer.
 
 ## X thread draft
 
-1. I built Imposter Yield: a 4-player social deduction game where the imposter, the secret word and every vote are encrypted on-chain with FHE. 🧵
-2. When the 4th player joins, the contract draws an encrypted random imposter and word. Each player can decrypt only their own card.
+1. I built Impostr Yield: a 4-10 player social deduction game where the imposter, the secret word and every vote are encrypted on-chain with FHE. 🧵
+2. When the game starts, the contract draws encrypted random imposters (2 at big tables) and a word. Clue rounds, then votes: the most-voted player is out, and only their role is revealed. Each player can decrypt only their own card.
 3. Votes are encrypted in the browser and counted while still encrypted. Only the final totals are ever opened.
 4. The result comes with a decryption proof that the contract checks before paying anyone. No proof, no result.
 5. Stakes earn yield while you play. Everyone gets their stake back; winners split the yield, paid privately in Zama's official confidential USDT (ERC-7984).

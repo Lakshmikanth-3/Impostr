@@ -19,6 +19,28 @@ A 4-player onchain social deduction game on the Zama Protocol (FHEVM). The impos
 
 Payouts are sent as ERC-7984 confidential tokens (ctUSD). The game wraps the whole pot in one call and pays each player with an encrypted transfer, so the chain never shows an individual payout. One round's split can still be worked out from the public result, but each player's running ctUSD balance across rounds, and what they do with it afterwards, stays private.
 
+## The party game (4-10 players)
+
+The main way to play is the full party version of the imposter game, `ImposterParty`:
+
+| Players | Imposters | Clue rounds before the 1st vote | Most vote rounds |
+| --- | --- | --- | --- |
+| 4 | 1 | 2 | 1 |
+| 5-6 | 1 | 2 | 2 |
+| 7 | 1 | 2 | 3 |
+| 8 | 2 | 2 | 3 |
+| 9-10 | 2 | 2 | 4 |
+
+1. The host opens a room for 4-10 players (and can start early once 4 are in). The contract draws the imposters' seats (two at 8-10 players, never the same seat) and the word with encrypted on-chain randomness. Each player can decrypt only their own card.
+2. Two clue rounds go around the table, one public word each.
+3. Everyone still in seals an encrypted vote. Only the totals are opened, with a KMS decryption proof the contract checks. The most-voted player is out (a tie removes nobody), and only **their** role is revealed, again with a proof.
+4. If an imposter is still in: one more clue round, then another vote.
+5. The crew wins when every imposter is out; the imposters win if one is still in when the vote rounds run out. Everyone gets their stake back; the winners split the yield as encrypted **cUSDT** (Zama's official confidential USDT).
+
+Full 10-player game on Sepolia: 2 imposters, a crew member voted out first, then both imposters caught in the next two votes ([settlement tx](https://sepolia.etherscan.io/tx/0x2bf73c085d0340002365d4308188e48e84e2132e90db0ce913a0cbdc5db05cc9)). Contract: [`ImposterParty` 0x8F41587343af436FF92113C80529Fe5b062cD4C3](https://sepolia.etherscan.io/address/0x8F41587343af436FF92113C80529Fe5b062cD4C3), verified on Sourcify.
+
+The original quick 4-player game (one clue round, one vote) is still on the Play page, with the choice of real Aave yield.
+
 ## Contracts
 
 **The main game pays out in Zama's official testnet confidential USDT.** Stakes are the `USDTMock` token from [Zama's Sepolia token registry](https://docs.zama.org/protocol/protocol-apps/addresses/testnet/sepolia), and every payout is an encrypted transfer of the official `cUSDTMock` ERC-7984 wrapper (`0x4E7B06D78965594eB5EF5414c357ca21E1554491`), the same standard the bounty rewards are paid in. We checked its verified source: it is OpenZeppelin's `ERC7984ERC20Wrapper` with an owner denylist and pause switch, so `ImposterGame` works with it unchanged.
@@ -64,6 +86,7 @@ A round needs 4 players. If you don't have 3 friends at hand, fill the other sea
    cd frontend && npm install
    npm run e2e -- --cusdt             # once: creates the 3 bot wallets, funds them and checks a full round
    npm run bots -- <room number>      # the bots join your room and play
+   # Party rooms: npm run e2e:party -- 4 once, then npm run bots:party -- <room number> [bots]
    ```
 4. Back in the browser, give your clue, vote, and press **Verify the result**. The bots give clues on their turn, seal random encrypted votes, and finish the reveal if you don't.
 
