@@ -1,0 +1,574 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import {FHE, euint8, euint16, euint64, ebool, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
+import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
+import {IERC7984ERC20Wrapper} from "@openzeppelin/confidential-contracts/interfaces/IERC7984ERC20Wrapper.sol";
+import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {IERC4626} from "@openzeppelin/contracts/interfaces/IERC4626.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+
+/// @title ImposterParty
+/// @notice The full party version of the imposter word game, for 4 to 10 players.
+///         - 1 imposter for 4-7 players, 2 imposters for 8-10. Who they are, the secret word and every
+///           card are FHE ciphertexts drawn with on-chain encrypted randomness; each player can decrypt only their own card.
+///         - 2 clue rounds, then a vote. Every vote is encrypted; only the totals are opened, with a KMS proof.
+///           The most-voted player is out (a tie removes nobody) and only that player's role is revealed.
+///         - The game goes on (1 clue round, then a vote) until every imposter is out (crew wins), or the
+///           imposters equal the crew still in, or the vote rounds run out (imposters win).
+///         Stakes earn yield in an ERC-4626 vault. Everyone gets their stake back; the winning side splits the yield,
+///         paid as encrypted ERC-7984 transfers.
+contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
+    using SafeERC20 for IERC20;
+
+    uint8 public constant MIN_PLAYERS = 4;
+    uint8 public constant MAX_PLAYERS = 10;
+    uint8 public constant MAX_CLUE_ROUNDS = 5; // 2 + (most vote rounds, 4) - 1
+    uint8 public constant WORD_COUNT = 32;
+    uint8 public constant IMPOSTER_CARD = 255;
+    uint8 public constant NONE = 255;
+    uint256 public constant MAX_CLUE_BYTES = 24;
+    uint64 public constant LOBBY_DURATION = 30 minutes;
+    uint64 public constant CLUE_DURATION = 10 minutes;
+    uint64 public constant VOTE_DURATION = 5 minutes;
+
+    enum Phase {
+        None,
+        Lobby,
+        Clues,
+        Voting,
+        Tallying, // vote totals are being decrypted
+        RoleReveal, // the eliminated player's role is being decrypted
+        FinalReveal, // game over: imposters and word are being decrypted for payouts
+        Settled,
+        Cancelled
+    }
+
+    struct Room {
+        Phase phase;
+        address host;
+        uint8 maxPlayers;
+        uint8 joined;
+        uint8 numImposters;
+        uint8 aliveCount;
+        uint8 impostersCaught;
+        uint8 clueRound; // index of the current clue round
+        uint8 cluesBeforeVote; // clue rounds left before the next vote
+        uint8 clueTurn; // seat whose clue is next
+        uint8 voteRound; // vote rounds completed
+        uint8 maxVoteRounds;
+        uint8 votes;
+        uint8 lastEliminated;
+        bool lastWasImposter;
+        bool crewWon;
+        uint8 revealedImp1;
+        uint8 revealedImp2;
+        uint8 revealedWord;
+        uint64 lobbyDeadline;
+        uint64 phaseDeadline;
+        uint256 stake;
+        uint256 shares;
+        address[10] players;
+        bool[10] eliminated;
+        bool[10] hasVoted;
+        uint8[10] lastTally;
+        euint8 imp1;
+        euint8 imp2;
+        euint8 wordIndex;
+        euint8[10] cards;
+        ebool[10] isImposter;
+        euint8[10] voteCount;
+    }
+
+    /// @notice Public view of a room: everything except ciphertext handles.
+    struct RoomView {
+        Phase phase;
+        address host;
+        uint8 maxPlayers;
+        uint8 joined;
+        uint8 numImposters;
+        uint8 aliveCount;
+        uint8 impostersCaught;
+        uint8 clueRound;
+        uint8 cluesBeforeVote;
+        uint8 clueTurn;
+        uint8 voteRound;
+        uint8 maxVoteRounds;
+        uint8 votes;
+        uint8 lastEliminated;
+        bool lastWasImposter;
+        bool crewWon;
+        uint8 revealedImp1;
+        uint8 revealedImp2;
+        uint8 revealedWord;
+        uint64 lobbyDeadline;
+        uint64 phaseDeadline;
+        uint256 stake;
+        uint256 shares;
+        address[10] players;
+        bool[10] eliminated;
+        bool[10] hasVoted;
+        uint8[10] lastTally;
+    }
+
+    IERC20 public immutable token;
+    IERC4626 public immutable vault;
+    /// @notice ERC-7984 wrapper of `token`. Every payout is an encrypted transfer of it.
+    IERC7984ERC20Wrapper public immutable cToken;
+    address public immutable treasury;
+    uint256 public nextRoomId = 1;
+
+    mapping(uint256 => Room) private rooms;
+    mapping(uint256 => mapping(address => uint8)) private seatPlusOne;
+    mapping(uint256 => string[10][5]) private clueBook;
+
+    event RoomCreated(uint256 indexed roomId, address indexed host, uint256 stake, uint8 maxPlayers);
+    event PlayerJoined(uint256 indexed roomId, uint8 seat, address indexed player);
+    event Dealt(uint256 indexed roomId, uint8 players, uint8 imposters);
+    event ClueSubmitted(uint256 indexed roomId, uint8 round, uint8 seat, string clue);
+    event Voted(uint256 indexed roomId, uint8 seat);
+    event TallyRequested(uint256 indexed roomId, uint8 voteRound);
+    event VoteResult(uint256 indexed roomId, uint8 voteRound, uint8 eliminated);
+    event Eliminated(uint256 indexed roomId, uint8 seat, bool wasImposter);
+    event GameOver(uint256 indexed roomId, bool crewWon);
+    event Settled(uint256 indexed roomId, uint8 imposter1, uint8 imposter2, uint8 wordIndex, bool crewWon, uint256 yieldPerWinner);
+    event Cancelled(uint256 indexed roomId);
+
+    error WrongPhase();
+    error NotPlayer();
+    error AlreadyJoined();
+    error NotYourTurn();
+    error ClueTooLong();
+    error AlreadyVoted();
+    error Eliminated_();
+    error TooEarly();
+    error TooLate();
+    error BadStake();
+    error BadSize();
+    error NotEnoughPlayers();
+
+    constructor(IERC20 token_, IERC4626 vault_, IERC7984ERC20Wrapper cToken_, address treasury_) {
+        token = token_;
+        vault = vault_;
+        cToken = cToken_;
+        treasury = treasury_;
+        token_.forceApprove(address(vault_), type(uint256).max);
+        token_.forceApprove(address(cToken_), type(uint256).max);
+    }
+
+    // ------------------------------------------------------------------ rules
+
+    /// @notice Imposters for a table of `n`: 1 for 4-7 players, 2 for 8-10.
+    function impostersFor(uint8 n) public pure returns (uint8) {
+        return n >= 8 ? 2 : 1;
+    }
+
+    /// @notice Most vote rounds for a table of `n`: 1 (4), 2 (5-6), 3 (7-8), 4 (9-10).
+    function voteRoundsFor(uint8 n) public pure returns (uint8) {
+        return (n - 1) / 2;
+    }
+
+    // ------------------------------------------------------------------ lobby
+
+    /// @notice Opens a room for up to `maxPlayers` (4-10). The caller does not auto-join.
+    function createRoom(uint256 stake, uint8 maxPlayers) external returns (uint256 roomId) {
+        if (stake == 0) revert BadStake();
+        if (maxPlayers < MIN_PLAYERS || maxPlayers > MAX_PLAYERS) revert BadSize();
+        roomId = nextRoomId++;
+        Room storage r = rooms[roomId];
+        r.phase = Phase.Lobby;
+        r.host = msg.sender;
+        r.maxPlayers = maxPlayers;
+        r.stake = stake;
+        r.lobbyDeadline = uint64(block.timestamp) + LOBBY_DURATION;
+        emit RoomCreated(roomId, msg.sender, stake, maxPlayers);
+    }
+
+    /// @notice Pulls the stake into the vault and takes the next seat. A full room starts automatically.
+    function joinRoom(uint256 roomId) external nonReentrant {
+        Room storage r = rooms[roomId];
+        if (r.phase != Phase.Lobby) revert WrongPhase();
+        if (block.timestamp >= r.lobbyDeadline) revert TooLate();
+        if (seatPlusOne[roomId][msg.sender] != 0) revert AlreadyJoined();
+
+        uint8 seat = r.joined++;
+        r.players[seat] = msg.sender;
+        seatPlusOne[roomId][msg.sender] = seat + 1;
+
+        token.safeTransferFrom(msg.sender, address(this), r.stake);
+        r.shares += vault.deposit(r.stake, address(this));
+        emit PlayerJoined(roomId, seat, msg.sender);
+
+        if (r.joined == r.maxPlayers) _deal(roomId, r);
+    }
+
+    /// @notice Starts with the players seated so far (at least 4). The host can start any time;
+    ///         after the lobby deadline anyone can.
+    function startGame(uint256 roomId) external {
+        Room storage r = rooms[roomId];
+        if (r.phase != Phase.Lobby) revert WrongPhase();
+        if (r.joined < MIN_PLAYERS) revert NotEnoughPlayers();
+        if (msg.sender != r.host && block.timestamp < r.lobbyDeadline) revert TooEarly();
+        _deal(roomId, r);
+    }
+
+    /// @dev Draws the imposters and the word with FHE randomness and builds one card per seat:
+    ///      `select(seat is an imposter, IMPOSTER_CARD, word)`, granted only to its player.
+    ///      Seat = 16-bit random mod n (bias below 0.02%); a second imposter is offset by 1..n-1, so it never
+    ///      lands on the first. The contract never learns who the imposters are.
+    function _deal(uint256 roomId, Room storage r) internal {
+        uint8 n = r.joined;
+        r.numImposters = impostersFor(n);
+        r.maxVoteRounds = voteRoundsFor(n);
+        r.aliveCount = n;
+        r.lastEliminated = NONE;
+        r.revealedImp2 = NONE;
+
+        r.imp1 = FHE.asEuint8(FHE.rem(FHE.randEuint16(), uint16(n)));
+        FHE.allowThis(r.imp1);
+        if (r.numImposters == 2) {
+            euint8 offset = FHE.add(FHE.asEuint8(FHE.rem(FHE.randEuint16(), uint16(n - 1))), uint8(1));
+            r.imp2 = FHE.rem(FHE.add(r.imp1, offset), n);
+            FHE.allowThis(r.imp2);
+        }
+        r.wordIndex = FHE.randEuint8(WORD_COUNT);
+        FHE.allowThis(r.wordIndex);
+
+        euint8 impCard = FHE.asEuint8(IMPOSTER_CARD);
+        for (uint8 i = 0; i < n; i++) {
+            ebool isImp = FHE.eq(r.imp1, i);
+            if (r.numImposters == 2) isImp = FHE.or(isImp, FHE.eq(r.imp2, i));
+            FHE.allowThis(isImp);
+            r.isImposter[i] = isImp;
+
+            euint8 card = FHE.select(isImp, impCard, r.wordIndex);
+            FHE.allowThis(card);
+            FHE.allow(card, r.players[i]);
+            r.cards[i] = card;
+        }
+        _resetVotes(r);
+
+        r.cluesBeforeVote = 2;
+        _openClueRound(r);
+        emit Dealt(roomId, n, r.numImposters);
+    }
+
+    /// @notice If fewer than 4 joined by the lobby deadline, refunds everyone (principal plus any yield).
+    function cancelRoom(uint256 roomId) external nonReentrant {
+        Room storage r = rooms[roomId];
+        if (r.phase != Phase.Lobby) revert WrongPhase();
+        if (block.timestamp < r.lobbyDeadline) revert TooEarly();
+        if (r.joined >= MIN_PLAYERS) revert TooLate(); // enough players: start the game instead
+
+        r.phase = Phase.Cancelled;
+        uint256 shares = r.shares;
+        r.shares = 0;
+        emit Cancelled(roomId);
+        if (r.joined == 0) return;
+        uint256 assets = vault.redeem(shares, address(this), address(this));
+        _splitEvenly(r, assets);
+    }
+
+    // ------------------------------------------------------------------ clues
+
+    function _openClueRound(Room storage r) internal {
+        r.phase = Phase.Clues;
+        r.clueTurn = _nextAlive(r, 0);
+        r.phaseDeadline = uint64(block.timestamp) + CLUE_DURATION;
+    }
+
+    /// @notice Submits the caller's public one-word clue. Players still in go in seat order.
+    function submitClue(uint256 roomId, string calldata clue) external {
+        Room storage r = rooms[roomId];
+        if (r.phase != Phase.Clues) revert WrongPhase();
+        if (bytes(clue).length > MAX_CLUE_BYTES) revert ClueTooLong();
+        uint8 seat = _seatOf(roomId);
+        if (seat != r.clueTurn) revert NotYourTurn();
+        clueBook[roomId][r.clueRound][seat] = clue;
+        emit ClueSubmitted(roomId, r.clueRound, seat, clue);
+        _advanceClue(r);
+    }
+
+    /// @notice After the clue deadline, anyone can record the missing clues of this round as empty.
+    function skipClue(uint256 roomId) external {
+        Room storage r = rooms[roomId];
+        if (r.phase != Phase.Clues) revert WrongPhase();
+        if (block.timestamp < r.phaseDeadline) revert TooEarly();
+        uint8 round = r.clueRound;
+        while (r.phase == Phase.Clues && r.clueRound == round) {
+            emit ClueSubmitted(roomId, round, r.clueTurn, "");
+            _advanceClue(r);
+        }
+    }
+
+    function _advanceClue(Room storage r) internal {
+        uint8 next = _nextAlive(r, r.clueTurn + 1);
+        if (next != NONE) {
+            r.clueTurn = next;
+            return;
+        }
+        r.clueRound++;
+        if (--r.cluesBeforeVote > 0) {
+            _openClueRound(r);
+            return;
+        }
+        r.phase = Phase.Voting;
+        r.votes = 0;
+        for (uint8 i = 0; i < r.joined; i++) r.hasVoted[i] = false;
+        r.phaseDeadline = uint64(block.timestamp) + VOTE_DURATION;
+    }
+
+    function _nextAlive(Room storage r, uint8 from) internal view returns (uint8) {
+        for (uint8 i = from; i < r.joined; i++) if (!r.eliminated[i]) return i;
+        return NONE;
+    }
+
+    // ------------------------------------------------------------------ voting
+
+    /// @notice Casts an encrypted vote for a seat. Votes for an empty seat, out-of-range values, or a player
+    ///         already out count for nobody. Every vote runs the same loop over all seats, so gas reveals nothing.
+    function vote(uint256 roomId, externalEuint8 encVote, bytes calldata proof) external {
+        Room storage r = rooms[roomId];
+        if (r.phase != Phase.Voting) revert WrongPhase();
+        if (block.timestamp >= r.phaseDeadline) revert TooLate();
+        uint8 seat = _seatOf(roomId);
+        if (r.eliminated[seat]) revert Eliminated_();
+        if (r.hasVoted[seat]) revert AlreadyVoted();
+        r.hasVoted[seat] = true;
+        r.votes++;
+
+        euint8 v = FHE.fromExternal(encVote, proof);
+        for (uint8 j = 0; j < r.joined; j++) {
+            r.voteCount[j] = FHE.add(r.voteCount[j], FHE.asEuint8(FHE.eq(v, j)));
+            FHE.allowThis(r.voteCount[j]);
+        }
+        emit Voted(roomId, seat);
+    }
+
+    /// @dev Fresh encrypted zero per seat with a distinct handle (card & 0), so decrypt requests never repeat a handle.
+    function _resetVotes(Room storage r) internal {
+        for (uint8 i = 0; i < r.joined; i++) {
+            r.voteCount[i] = FHE.and(r.cards[i], uint8(0));
+            FHE.allowThis(r.voteCount[i]);
+        }
+    }
+
+    /// @notice Once everyone still in has voted, or the vote deadline passed, opens the vote totals for decryption.
+    function requestTally(uint256 roomId) external {
+        Room storage r = rooms[roomId];
+        if (r.phase != Phase.Voting) revert WrongPhase();
+        if (r.votes < r.aliveCount && block.timestamp < r.phaseDeadline) revert TooEarly();
+        r.phase = Phase.Tallying;
+        for (uint8 j = 0; j < r.joined; j++) FHE.makePubliclyDecryptable(r.voteCount[j]);
+        emit TallyRequested(roomId, r.voteRound);
+    }
+
+    /// @notice Handles for publicDecrypt in the Tallying phase: the vote total of every seat.
+    function tallyHandles(uint256 roomId) public view returns (bytes32[] memory h) {
+        Room storage r = rooms[roomId];
+        h = new bytes32[](r.joined);
+        for (uint8 j = 0; j < r.joined; j++) h[j] = FHE.toBytes32(r.voteCount[j]);
+    }
+
+    /// @notice Verifies the KMS proof for the vote totals and removes the single most-voted player still in.
+    /// @param cleartexts abi.encode of one uint8 per seat, as publicDecrypt returns them for `tallyHandles`.
+    function finalizeTally(uint256 roomId, bytes calldata cleartexts, bytes calldata proof) external {
+        Room storage r = rooms[roomId];
+        if (r.phase != Phase.Tallying) revert WrongPhase();
+        FHE.checkSignatures(tallyHandles(roomId), cleartexts, proof);
+
+        uint8 top = NONE;
+        uint8 topCount;
+        bool tie;
+        for (uint8 j = 0; j < r.joined; j++) {
+            uint8 c = uint8(uint256(bytes32(cleartexts[32 * uint256(j):32 * uint256(j) + 32])));
+            r.lastTally[j] = c;
+            if (r.eliminated[j]) continue;
+            if (c > topCount) {
+                topCount = c;
+                top = j;
+                tie = false;
+            } else if (c == topCount && c > 0) {
+                tie = true;
+            }
+        }
+        r.voteRound++;
+        uint8 out = (tie || topCount == 0) ? NONE : top;
+        r.lastEliminated = out;
+        emit VoteResult(roomId, r.voteRound, out);
+        _resetVotes(r);
+
+        if (out == NONE) {
+            _afterVote(roomId, r);
+            return;
+        }
+        r.eliminated[out] = true;
+        r.aliveCount--;
+        r.phase = Phase.RoleReveal;
+        FHE.makePubliclyDecryptable(r.isImposter[out]);
+    }
+
+    /// @notice Handle for publicDecrypt in the RoleReveal phase: whether the eliminated player was an imposter.
+    function roleHandle(uint256 roomId) public view returns (bytes32[] memory h) {
+        Room storage r = rooms[roomId];
+        h = new bytes32[](1);
+        h[0] = FHE.toBytes32(r.isImposter[r.lastEliminated]);
+    }
+
+    /// @notice Verifies the KMS proof for the eliminated player's role, then continues or ends the game.
+    function finalizeRole(uint256 roomId, bytes calldata cleartexts, bytes calldata proof) external {
+        Room storage r = rooms[roomId];
+        if (r.phase != Phase.RoleReveal) revert WrongPhase();
+        FHE.checkSignatures(roleHandle(roomId), cleartexts, proof);
+        bool wasImp = abi.decode(cleartexts, (bool));
+        r.lastWasImposter = wasImp;
+        if (wasImp) r.impostersCaught++;
+        emit Eliminated(roomId, r.lastEliminated, wasImp);
+        _afterVote(roomId, r);
+    }
+
+    function _afterVote(uint256 roomId, Room storage r) internal {
+        uint8 impLeft = r.numImposters - r.impostersCaught;
+        uint8 crewLeft = r.aliveCount - impLeft;
+        if (impLeft == 0) return _gameOver(roomId, r, true);
+        if (impLeft >= crewLeft || r.voteRound >= r.maxVoteRounds) return _gameOver(roomId, r, false);
+        r.cluesBeforeVote = 1;
+        _openClueRound(r);
+    }
+
+    function _gameOver(uint256 roomId, Room storage r, bool crewWon) internal {
+        r.crewWon = crewWon;
+        r.phase = Phase.FinalReveal;
+        FHE.makePubliclyDecryptable(r.imp1);
+        if (r.numImposters == 2) FHE.makePubliclyDecryptable(r.imp2);
+        FHE.makePubliclyDecryptable(r.wordIndex);
+        emit GameOver(roomId, crewWon);
+    }
+
+    // ------------------------------------------------------------------ settlement
+
+    /// @notice Handles for publicDecrypt in the FinalReveal phase: [imposter1, (imposter2), word].
+    function finalHandles(uint256 roomId) public view returns (bytes32[] memory h) {
+        Room storage r = rooms[roomId];
+        h = new bytes32[](r.numImposters + 1);
+        h[0] = FHE.toBytes32(r.imp1);
+        if (r.numImposters == 2) h[1] = FHE.toBytes32(r.imp2);
+        h[r.numImposters] = FHE.toBytes32(r.wordIndex);
+    }
+
+    /// @notice Verifies the KMS proof for who the imposters were and the word, then pays everyone.
+    function finalizeGame(uint256 roomId, bytes calldata cleartexts, bytes calldata proof) external nonReentrant {
+        Room storage r = rooms[roomId];
+        if (r.phase != Phase.FinalReveal) revert WrongPhase();
+        FHE.checkSignatures(finalHandles(roomId), cleartexts, proof);
+        uint8 imp1 = uint8(uint256(bytes32(cleartexts[0:32])));
+        uint8 imp2 = r.numImposters == 2 ? uint8(uint256(bytes32(cleartexts[32:64]))) : NONE;
+        uint8 word = uint8(uint256(bytes32(cleartexts[32 * uint256(r.numImposters):32 * uint256(r.numImposters) + 32])));
+
+        r.phase = Phase.Settled;
+        r.revealedImp1 = imp1;
+        r.revealedImp2 = imp2;
+        r.revealedWord = word;
+
+        uint256 shares = r.shares;
+        r.shares = 0;
+        uint256 assets = vault.redeem(shares, address(this), address(this));
+        uint256 principal = r.stake * r.joined;
+        if (assets < principal) {
+            _splitEvenly(r, assets);
+            emit Settled(roomId, imp1, imp2, word, r.crewWon, 0);
+            return;
+        }
+        uint256 winners = r.crewWon ? r.joined - r.numImposters : r.numImposters;
+        uint256 yieldAmt = assets - principal;
+        uint256 perWinner = yieldAmt / winners;
+        uint256 dust = yieldAmt - perWinner * winners;
+        _wrapAll(assets - dust);
+        for (uint8 i = 0; i < r.joined; i++) {
+            bool imp = i == imp1 || i == imp2;
+            _payConfidential(r.players[i], r.stake + (imp != r.crewWon ? perWinner : 0));
+        }
+        if (dust > 0) token.safeTransfer(treasury, dust);
+        emit Settled(roomId, imp1, imp2, word, r.crewWon, perWinner);
+    }
+
+    function _splitEvenly(Room storage r, uint256 assets) internal {
+        uint8 n = r.joined;
+        uint256 each = assets / n;
+        _wrapAll(each * n);
+        for (uint8 i = 0; i < n; i++) _payConfidential(r.players[i], each);
+        uint256 rem = assets - each * n;
+        if (rem > 0) token.safeTransfer(treasury, rem);
+    }
+
+    /// @dev Wraps the whole pot in one call, so the public ERC-20 transfer never shows an individual payout.
+    function _wrapAll(uint256 amount) internal {
+        cToken.wrap(address(this), amount);
+    }
+
+    /// @dev Encrypted ERC-7984 transfer; the recipient's balance stays a ciphertext only they can decrypt.
+    function _payConfidential(address to, uint256 amount) internal {
+        euint64 e = FHE.asEuint64(uint64(amount));
+        FHE.allowTransient(e, address(cToken));
+        IERC7984(address(cToken)).confidentialTransfer(to, e);
+    }
+
+    // ------------------------------------------------------------------ views
+
+    function _seatOf(uint256 roomId) internal view returns (uint8) {
+        uint8 s = seatPlusOne[roomId][msg.sender];
+        if (s == 0) revert NotPlayer();
+        return s - 1;
+    }
+
+    /// @notice The caller's encrypted card handle, for user decryption. Only that player is on its ACL.
+    function getMyCard(uint256 roomId) external view returns (euint8) {
+        Room storage r = rooms[roomId];
+        if (r.phase == Phase.None || r.phase == Phase.Lobby || r.phase == Phase.Cancelled) revert WrongPhase();
+        return r.cards[_seatOf(roomId)];
+    }
+
+    /// @notice Seat of `player` in a room, or -1.
+    function seatOf(uint256 roomId, address player) external view returns (int8) {
+        return int8(int16(uint16(seatPlusOne[roomId][player])) - 1);
+    }
+
+    /// @notice Every clue so far: clues[round][seat]. Empty strings are missing or skipped clues.
+    function getClues(uint256 roomId) external view returns (string[10][5] memory) {
+        return clueBook[roomId];
+    }
+
+    /// @notice Public room fields for the UI. No ciphertext handles.
+    function getRoom(uint256 roomId) external view returns (RoomView memory v) {
+        Room storage r = rooms[roomId];
+        v.phase = r.phase;
+        v.host = r.host;
+        v.maxPlayers = r.maxPlayers;
+        v.joined = r.joined;
+        v.numImposters = r.numImposters;
+        v.aliveCount = r.aliveCount;
+        v.impostersCaught = r.impostersCaught;
+        v.clueRound = r.clueRound;
+        v.cluesBeforeVote = r.cluesBeforeVote;
+        v.clueTurn = r.clueTurn;
+        v.voteRound = r.voteRound;
+        v.maxVoteRounds = r.maxVoteRounds;
+        v.votes = r.votes;
+        v.lastEliminated = r.lastEliminated;
+        v.lastWasImposter = r.lastWasImposter;
+        v.crewWon = r.crewWon;
+        v.revealedImp1 = r.revealedImp1;
+        v.revealedImp2 = r.revealedImp2;
+        v.revealedWord = r.revealedWord;
+        v.lobbyDeadline = r.lobbyDeadline;
+        v.phaseDeadline = r.phaseDeadline;
+        v.stake = r.stake;
+        v.shares = r.shares;
+        v.players = r.players;
+        v.eliminated = r.eliminated;
+        v.hasVoted = r.hasVoted;
+        v.lastTally = r.lastTally;
+    }
+}
