@@ -1,5 +1,7 @@
 # Imposter Yield
 
+[![CI](https://github.com/Lakshmikanth-3/Impostr/actions/workflows/ci.yml/badge.svg)](https://github.com/Lakshmikanth-3/Impostr/actions/workflows/ci.yml) ![contract tests](https://img.shields.io/badge/contract%20tests-45%20passing-brightgreen) ![frontend tests](https://img.shields.io/badge/frontend%20tests-22%20passing-brightgreen) ![network](https://img.shields.io/badge/network-Sepolia-blue) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
+
 Find the imposter. Risk nothing. Win the yield.
 
 > **Disclaimer:** This project is not audited, endorsed or operated by Zama. Use at your own risk.
@@ -133,6 +135,19 @@ A full 4-player round has been run on Sepolia with the real relayer and KMS proo
 Full test report: [docs/TESTING.md](docs/TESTING.md).
 
 End-to-end round on real Sepolia: `cd frontend && npm run e2e` (spends test gas from the `PRIVATE_KEY` wallet; add `-- --check` for a free relayer check, or `-- --aave` to play the round in the Aave LINK game).
+
+## Code quality
+
+| Check | Command | What it covers |
+| --- | --- | --- |
+| Contract tests | `npm test` | 45 tests in FHEVM mock mode: every phase, ties, eliminations, both win conditions, 4/7/8/10-player deals, card privacy, packed-tally edge cases, tampered KMS proofs, Aave cash shortage |
+| Gas report | `npx hardhat test test/PartyGas.ts` | Per-step gas for a 10-player party game (19.7M total, down from 40.5M) |
+| Solidity lint | `npm run lint:sol` | solhint recommended rules, custom errors only |
+| Frontend unit tests | `cd frontend && npm test` | 22 vitest tests; rules, word list and error names are checked against the Solidity source so the UI can't drift from the contract |
+| Frontend lint + types | `cd frontend && npm run lint && npm run build` | oxlint (0 warnings) and strict TypeScript |
+| Sepolia end-to-end | `cd frontend && npm run e2e:party` | Real encryption, relayer and KMS proofs with up to 10 wallets |
+
+CI runs all of the offline checks on every push ([workflow](.github/workflows/ci.yml)). How the pieces fit: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Frontend
 
