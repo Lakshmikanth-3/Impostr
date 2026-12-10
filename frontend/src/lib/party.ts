@@ -47,7 +47,10 @@ export async function getPartyRoom(id: bigint): Promise<PRoom> {
 export async function partyAllowance(s: JsonRpcSigner, amount: bigint, step?: TxStep) {
   const cur: bigint = await tokenRead().allowance(await s.getAddress(), PARTY_ADDR);
   if (cur >= amount) return;
-  await send(call(new Contract(MAIN_ADDR.token, TokenAbi, s), "approve", PARTY_ADDR, amount), step);
+  const t = new Contract(MAIN_ADDR.token, TokenAbi, s);
+  // USDT-style tokens refuse to change one non-zero allowance to another: reset to 0 first.
+  if (cur > 0n) await send(call(t, "approve", PARTY_ADDR, 0n), step);
+  await send(call(t, "approve", PARTY_ADDR, amount), step);
 }
 
 export async function createParty(s: JsonRpcSigner, stake: bigint, size: number, step?: TxStep): Promise<bigint> {

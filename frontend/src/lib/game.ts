@@ -66,6 +66,8 @@ export async function ensureAllowance(s: JsonRpcSigner, amount: bigint, step?: T
   const owner = await s.getAddress();
   const cur: bigint = await tokenRead().allowance(owner, ADDR.game);
   if (cur >= amount) return;
+  // USDT-style tokens (like Zama's test USDT) refuse to change one non-zero allowance to another: reset to 0 first.
+  if (cur > 0n) await send(call(tokenW(s), "approve", ADDR.game, 0n), step);
   await send(call(tokenW(s), "approve", ADDR.game, amount), step);
 }
 
