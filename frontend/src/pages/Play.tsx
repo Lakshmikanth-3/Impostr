@@ -126,9 +126,9 @@ function CreateRoom() {
       const amt = toUnits(stake);
       if (amt <= 0n) throw new Error("Pick a stake above zero.");
       if (bal !== undefined && bal < amt) throw new Error(`Not enough ${SYM}. Get test tokens from the faucet on your wallet page.`);
-      await ensureAllowance(s, amt, (st, h) => setTx({ s: st, hash: h, label: `1/3 Approve ${SYM}` }));
-      const id = await createRoom(s, amt, (st, h) => setTx({ s: st, hash: h, label: "2/3 Create room" }));
-      await joinRoom(s, id, (st, h) => setTx({ s: st, hash: h, label: "3/3 Take your seat" }));
+      await ensureAllowance(s, amt, (st, h) => setTx({ s: st, hash: h, label: `Approve ${SYM}` }));
+      const id = await createRoom(s, amt, (st, h) => setTx({ s: st, hash: h, label: "Create room" }));
+      await joinRoom(s, id, (st, h) => setTx({ s: st, hash: h, label: "Take your seat" }));
       nav(`/room/${id}`);
     } catch (e) { setErr(friendlyError(e)); setTx(null); }
   };

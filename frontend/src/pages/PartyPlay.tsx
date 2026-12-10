@@ -62,9 +62,9 @@ export function PartyPlay() {
     try {
       const s = await w.getSigner(), amt = toUnits(stake);
       await check(amt);
-      await partyAllowance(s, amt, step(`1/3 Approve ${PARTY_SYM}`));
-      const id = await createParty(s, amt, size, step("2/3 Create room"));
-      await pJoin(s, id, step("3/3 Take your seat"));
+      await partyAllowance(s, amt, step(`Approve ${PARTY_SYM}`));
+      const id = await createParty(s, amt, size, step("Create room"));
+      await pJoin(s, id, step("Take your seat"));
       nav(`/party/${id}`);
     } catch (e) { setErr(friendlyError(e)); setTx(null); }
   };
