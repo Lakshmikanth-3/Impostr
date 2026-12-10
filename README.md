@@ -48,7 +48,7 @@ If Aave does not have enough cash to pay back the stakes at the reveal, the reve
 
 ## Play
 
-- **Live app:** https://imposter-yield.vercel.app
+- **Live app:** https://impostr-yield.vercel.app
 - **Demo without a wallet:** open the app and choose **Try demo** (clearly labelled as simulated)
 
 ### Test a full round alone (for judges)

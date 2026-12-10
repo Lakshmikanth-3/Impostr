@@ -7,7 +7,7 @@ Deadline: December 14, 2026, 23:59 AOE.
 - [x] Contracts deployed to Sepolia and verified on Sourcify
 - [x] API key: confirmed with Zama on 2026-12-09 that the Sepolia gaming track needs none
 - [x] `supabase/schema.sql` run in the Supabase project
-- [x] Frontend hosted: https://imposter-yield.vercel.app
+- [x] Frontend hosted: https://impostr-yield.vercel.app
 - [x] Full rounds on Sepolia in all three games (`npm run e2e -- --cusdt` / `--aave`); settlement txs in the README and TESTING.md
 - [ ] One round in the browser with MetaMask (card reveal and vote)
 - [x] README: live link, contract addresses, solo test guide
@@ -35,4 +35,4 @@ Deadline: December 14, 2026, 23:59 AOE.
 4. The result comes with a decryption proof that the contract checks before paying anyone. No proof, no result.
 5. Stakes earn yield while you play. Everyone gets their stake back; winners split the yield, paid privately in Zama's official confidential USDT (ERC-7984).
 6. Want real yield? Flip the switch and the stakes are lent to Aave V3 on Sepolia; winners split the interest Aave actually pays.
-7. Play: https://imposter-yield.vercel.app · Code: https://github.com/Lakshmikanth-3/Impostr · [video] · Not audited, endorsed or operated by Zama. Testnet only.
+7. Play: https://impostr-yield.vercel.app · Code: https://github.com/Lakshmikanth-3/Impostr · [video] · Not audited, endorsed or operated by Zama. Testnet only.

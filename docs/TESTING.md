@@ -19,7 +19,7 @@ rejected by the relayer.
 
 ## 3. Live website, in a browser (no wallet), 2026-12-09
 
-Run against https://imposter-yield.vercel.app.
+Run against https://impostr-yield.vercel.app.
 
 | Suite | Checks | Result |
 | --- | --- | --- |

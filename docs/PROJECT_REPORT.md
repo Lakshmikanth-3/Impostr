@@ -248,7 +248,7 @@ UX rules: no ciphertext handles or the word "decrypt" in the main flow; every wa
 | Sepolia deployment, all contracts source-verified on Sourcify | Done |
 | Full rounds on Sepolia (main cUSDT game, Aave LINK game, first tUSD game) | Passed |
 | React frontend wired to the contracts | Done |
-| Live website | Done: https://imposter-yield.vercel.app |
+| Live website | Done: https://impostr-yield.vercel.app |
 | README with addresses, live link and a solo test guide | Done |
 | Full round played in the browser with MetaMask | **To do (team)** |
 | 3-minute video, recorded with a real voice | **To do (team)** |
