@@ -54,7 +54,11 @@ for (;;) {
     }
     if (phase === "Clues") {
       const b = bots.find((x) => seat(x) === Number(r.clueTurn));
-      if (b) { const c = CLUES[Math.floor(Math.random() * CLUES.length)]; await call(g(b), "submitClue", id, c); say(`${b.address.slice(0, 8)} clue "${c}" (round ${Number(r.clueRound) + 1})`); continue; }
+      if (b) {
+        // Never repeat a clue anyone already gave in this game.
+        const used = new Set((await g(b).getClues(id)).flat().map((x) => String(x).toLowerCase()));
+        const fresh = CLUES.filter((x) => !used.has(x));
+        const c = (fresh.length ? fresh : CLUES)[Math.floor(Math.random() * (fresh.length || CLUES.length))]; await call(g(b), "submitClue", id, c); say(`${b.address.slice(0, 8)} clue "${c}" (round ${Number(r.clueRound) + 1})`); continue; }
     }
     if (phase === "Voting") {
       for (const b of bots) {
