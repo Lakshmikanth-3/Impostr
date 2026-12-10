@@ -46,7 +46,7 @@ for (;;) {
       if (b && Number(r.joined) < Number(r.maxPlayers)) {
         const t = new Contract(USDT, ERC20, b);
         if ((await t.balanceOf(b.address)) < r.stake) await call(t, "mint", b.address, r.stake * 10n);
-        if ((await t.allowance(b.address, G.address)) < r.stake) await call(t, "approve", G.address, r.stake);
+        { const cur = await t.allowance(b.address, G.address); if (cur < r.stake) { if (cur > 0n) await call(t, "approve", G.address, 0n); await call(t, "approve", G.address, r.stake); } }
         await call(g(b), "joinRoom", id);
         say(`${b.address.slice(0, 8)} joined (${Number(r.joined) + 1}/${r.maxPlayers})`);
         continue; // re-read right away

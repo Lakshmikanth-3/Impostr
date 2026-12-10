@@ -22,7 +22,7 @@ const provider = new JsonRpcProvider(RPC, 11155111, { staticNetwork: true });
 const G = dep("ImposterParty");
 const USDT = "0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0";
 const CUSDT = "0x4E7B06D78965594eB5EF5414c357ca21E1554491";
-const ERC20 = ["function balanceOf(address) view returns (uint256)", "function approve(address,uint256) returns (bool)", "function mint(address,uint256)"];
+const ERC20 = ["function balanceOf(address) view returns (uint256)", "function allowance(address,address) view returns (uint256)", "function approve(address,uint256) returns (bool)", "function mint(address,uint256)"];
 const CT = ["function confidentialBalanceOf(address) view returns (bytes32)"];
 const IMPOSTER_CARD = 255n, NONE = 255;
 const PHASE = ["None", "Lobby", "Clues", "Voting", "Tallying", "RoleReveal", "FinalReveal", "Settled", "Cancelled"];
@@ -68,6 +68,9 @@ for (const p of players.slice(1))
   if ((await provider.getBalance(p.address)) < parseEther("0.0002")) await tx(`fund ${p.address.slice(0, 8)}`, funder.sendTransaction({ to: p.address, value: parseEther("0.0004") }));
 for (const [i, p] of players.entries()) {
   if ((await token(p).balanceOf(p.address)) < stake) await tx(`P${i + 1} mint USDT`, call(token(p), "mint", p.address, parseUnits("100", 6)));
+  const cur = await token(p).allowance(p.address, G.address);
+  if (cur >= stake) continue;
+  if (cur > 0n) await tx(`P${i + 1} reset approval`, call(token(p), "approve", G.address, 0n)); // USDT-style token
   await tx(`P${i + 1} approve`, call(token(p), "approve", G.address, stake));
 }
 

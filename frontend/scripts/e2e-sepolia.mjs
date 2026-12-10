@@ -20,7 +20,7 @@ const provider = new JsonRpcProvider(RPC, 11155111, { staticNetwork: true });
 const AAVE = process.argv.includes("--aave");
 // --cusdt: the main game, on Zama's official registry USDTMock and confidential cUSDTMock.
 const CUSDT = process.argv.includes("--cusdt");
-const ERC20 = ["function balanceOf(address) view returns (uint256)", "function approve(address,uint256) returns (bool)", "function mint(address,uint256)"];
+const ERC20 = ["function balanceOf(address) view returns (uint256)", "function allowance(address,address) view returns (uint256)", "function approve(address,uint256) returns (bool)", "function mint(address,uint256)"];
 const G = dep(AAVE ? "ImposterGameLink" : CUSDT ? "ImposterGameUSDT" : "ImposterGame");
 const T = AAVE ? dep("Link6") : CUSDT ? { address: "0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0", abi: ERC20 } : dep("TestUSD");
 const C = AAVE ? dep("ConfidentialLink6") : CUSDT ? { address: "0x4E7B06D78965594eB5EF5414c357ca21E1554491", abi: dep("ConfidentialTestUSD").abi } : dep("ConfidentialTestUSD");
@@ -82,6 +82,9 @@ console.log("1. Tokens and approvals");
 for (const [i, p] of players.entries()) {
   if ((await token(p).balanceOf(p.address)) < stake)
     await tx(`P${i + 1} faucet`, CUSDT ? call(token(p), "mint", p.address, parseUnits("100", 6)) : call(token(p), "faucet"));
+  const cur = await token(p).allowance(p.address, G.address);
+  if (cur >= stake) continue;
+  if (cur > 0n) await tx(`P${i + 1} reset approval`, call(token(p), "approve", G.address, 0n)); // USDT-style token
   await tx(`P${i + 1} approve`, call(token(p), "approve", G.address, stake));
 }
 

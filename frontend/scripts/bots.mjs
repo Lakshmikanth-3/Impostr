@@ -45,7 +45,7 @@ for (;;) {
         if (seat(b) >= 0 || Number(r.joined) >= 4) continue;
         const t = new Contract(T.address, T.abi, b);
         if ((await t.balanceOf(b.address)) < r.stake) await (AAVE ? call(t, "faucet") : call(t, "mint", b.address, r.stake * 10n));
-        if ((await t.allowance(b.address, G.address)) < r.stake) await call(t, "approve", G.address, r.stake);
+        { const cur = await t.allowance(b.address, G.address); if (cur < r.stake) { if (cur > 0n) await call(t, "approve", G.address, 0n); await call(t, "approve", G.address, r.stake); } }
         await call(new Contract(G.address, G.abi, b), "joinRoom", id);
         say(`${b.address.slice(0, 8)} joined`);
         break; // re-read the room after each join
