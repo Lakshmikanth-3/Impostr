@@ -79,7 +79,9 @@ contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
         euint8 wordIndex;
         euint8[10] cards;
         ebool[10] isImposter;
-        euint8[10] voteCount;
+        /// @dev All vote totals of the current round in one ciphertext: 4 bits per seat (seat j at bits 4j..4j+3).
+        ///      At most 10 votes per round, so a counter never passes 15.
+        euint64 tally;
     }
 
     /// @notice Public view of a room: everything except ciphertext handles.
@@ -249,7 +251,6 @@ contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
             r.cards[i] = card;
         }
         _resetVotes(r);
-
         r.cluesBeforeVote = 2;
         _openClueRound(r);
         emit Dealt(roomId, n, r.numImposters);
@@ -328,7 +329,8 @@ contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
     // ------------------------------------------------------------------ voting
 
     /// @notice Casts an encrypted vote for a seat. Votes for an empty seat, out-of-range values, or a player
-    ///         already out count for nobody. Every vote runs the same loop over all seats, so gas reveals nothing.
+    ///         already out count for nobody. Every vote runs the same operations, so gas reveals nothing.
+    /// @dev Adds `1 << (4 * seat)` to the packed tally: a handful of FHE operations per vote instead of 3 per seat.
     function vote(uint256 roomId, externalEuint8 encVote, bytes calldata proof) external {
         Room storage r = rooms[roomId];
         if (r.phase != Phase.Voting) revert WrongPhase();
@@ -340,19 +342,15 @@ contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
         r.votes++;
 
         euint8 v = FHE.fromExternal(encVote, proof);
-        for (uint8 j = 0; j < r.joined; j++) {
-            r.voteCount[j] = FHE.add(r.voteCount[j], FHE.asEuint8(FHE.eq(v, j)));
-            FHE.allowThis(r.voteCount[j]);
-        }
+        euint64 inc = FHE.select(FHE.lt(v, r.joined), FHE.shl(FHE.asEuint64(1), FHE.mul(v, uint8(4))), FHE.asEuint64(0));
+        r.tally = FHE.add(r.tally, inc);
+        FHE.allowThis(r.tally);
         emit Voted(roomId, seat);
     }
 
-    /// @dev Fresh encrypted zero per seat with a distinct handle (card & 0), so decrypt requests never repeat a handle.
     function _resetVotes(Room storage r) internal {
-        for (uint8 i = 0; i < r.joined; i++) {
-            r.voteCount[i] = FHE.and(r.cards[i], uint8(0));
-            FHE.allowThis(r.voteCount[i]);
-        }
+        r.tally = FHE.asEuint64(0);
+        FHE.allowThis(r.tally);
     }
 
     /// @notice Once everyone still in has voted, or the vote deadline passed, opens the vote totals for decryption.
@@ -361,29 +359,29 @@ contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
         if (r.phase != Phase.Voting) revert WrongPhase();
         if (r.votes < r.aliveCount && block.timestamp < r.phaseDeadline) revert TooEarly();
         r.phase = Phase.Tallying;
-        for (uint8 j = 0; j < r.joined; j++) FHE.makePubliclyDecryptable(r.voteCount[j]);
+        FHE.makePubliclyDecryptable(r.tally);
         emit TallyRequested(roomId, r.voteRound);
     }
 
-    /// @notice Handles for publicDecrypt in the Tallying phase: the vote total of every seat.
+    /// @notice Handle for publicDecrypt in the Tallying phase: the packed vote totals (4 bits per seat).
     function tallyHandles(uint256 roomId) public view returns (bytes32[] memory h) {
-        Room storage r = rooms[roomId];
-        h = new bytes32[](r.joined);
-        for (uint8 j = 0; j < r.joined; j++) h[j] = FHE.toBytes32(r.voteCount[j]);
+        h = new bytes32[](1);
+        h[0] = FHE.toBytes32(rooms[roomId].tally);
     }
 
     /// @notice Verifies the KMS proof for the vote totals and removes the single most-voted player still in.
-    /// @param cleartexts abi.encode of one uint8 per seat, as publicDecrypt returns them for `tallyHandles`.
+    /// @param cleartexts abi.encode(uint64 packedTotals), as publicDecrypt returns it for `tallyHandles`.
     function finalizeTally(uint256 roomId, bytes calldata cleartexts, bytes calldata proof) external {
         Room storage r = rooms[roomId];
         if (r.phase != Phase.Tallying) revert WrongPhase();
         FHE.checkSignatures(tallyHandles(roomId), cleartexts, proof);
 
+        uint64 packed = abi.decode(cleartexts, (uint64));
         uint8 top = NONE;
         uint8 topCount;
         bool tie;
         for (uint8 j = 0; j < r.joined; j++) {
-            uint8 c = uint8(uint256(bytes32(cleartexts[32 * uint256(j):32 * uint256(j) + 32])));
+            uint8 c = uint8((packed >> (4 * uint64(j))) & 15);
             r.lastTally[j] = c;
             if (r.eliminated[j]) continue;
             if (c > topCount) {
