@@ -4,7 +4,7 @@
 // Bots join, give a clue on their turn, cast random encrypted votes for players still in, and run every
 // verification step (vote totals, voted-out role, final payout) so the game never waits on you.
 import fs from "node:fs";
-import { Contract, JsonRpcProvider, Wallet, parseUnits } from "ethers";
+import { Contract, JsonRpcProvider, Wallet } from "ethers";
 import { MemoryStorage, ZamaSDK } from "@zama-fhe/sdk";
 import { createConfig } from "@zama-fhe/sdk/ethers";
 import { node } from "@zama-fhe/sdk/node";
