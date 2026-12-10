@@ -5,7 +5,7 @@ import CTokenAbi from "./abi/ConfidentialTestUSD.json";
 import { ADDR, DEPLOY_BLOCK, MODE, OFFICIAL_CUSDT, SYM } from "./config";
 import { readProvider } from "./wallet";
 // The FHE SDK (WASM) is large, so it loads only when a player first decrypts or votes.
-const getZama = async (addr: string) => (await import("./zama")).getZama(addr);
+export const getZama = async (addr: string) => (await import("./zama")).getZama(addr);
 
 export const PHASES = ["None", "Lobby", "Clues", "Voting", "Revealing", "Settled", "Cancelled"] as const;
 export type Phase = (typeof PHASES)[number];
@@ -38,12 +38,12 @@ export const seatOf = (room: Room, addr?: string) =>
 export type TxStep = (s: "wallet" | "pending" | "done", hash?: string) => void;
 
 /** Wallet gas estimates can come in too low here (vault interest accrues between estimate and mining), so add 50%. Unused gas is not charged. */
-async function call(c: Contract, fn: string, ...args: unknown[]): Promise<ContractTransactionResponse> {
+export async function call(c: Contract, fn: string, ...args: unknown[]): Promise<ContractTransactionResponse> {
   const m = c.getFunction(fn);
   return m(...args, { gasLimit: ((await m.estimateGas(...args)) * 3n) / 2n });
 }
 
-async function send(p: Promise<ContractTransactionResponse>, step?: TxStep) {
+export async function send(p: Promise<ContractTransactionResponse>, step?: TxStep) {
   step?.("wallet");
   const tx = await p;
   step?.("pending", tx.hash);
@@ -85,7 +85,7 @@ export const skipClue = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(ca
 export const requestReveal = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(call(gameW(s), "requestReveal", id), step);
 
 /** The relayer can reject a just-signed permit for a few seconds (its clock lags). Wait and retry that case only. */
-async function retryDecrypt<T>(fn: () => Promise<T>, tries = 5): Promise<T> {
+export async function retryDecrypt<T>(fn: () => Promise<T>, tries = 5): Promise<T> {
   for (let i = 1; ; i++) {
     try { return await fn(); }
     catch (e) {
@@ -202,6 +202,9 @@ export function friendlyError(e: unknown): string {
     TooEarly: "Too early: the timer for this stage has not run out.",
     TooLate: "Too late: the timer for this stage has run out.",
     BadStake: "The stake must be more than zero.",
+    BadSize: "A room is for 4 to 10 players.",
+    NotEnoughPlayers: "At least 4 players must be seated to start.",
+    Eliminated_: "You were voted out of this game, so you can't give clues or vote. You still get your stake back, and you win if your side wins.",
   };
   if (name && map[name]) return map[name];
   const m = err?.shortMessage ?? err?.message ?? String(e);

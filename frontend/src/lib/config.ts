@@ -5,7 +5,7 @@ export const SEPOLIA_ID = 11155111;
 export const SEPOLIA_HEX = "0xaa36a7";
 
 type Addr = `0x${string}`;
-const DEMO_ADDR = {
+export const MAIN_ADDR = {
   game: (env.VITE_GAME_ADDRESS ?? "") as Addr,
   token: (env.VITE_TOKEN_ADDRESS ?? "") as Addr,
   vault: (env.VITE_VAULT_ADDRESS ?? "") as Addr,
@@ -29,7 +29,12 @@ const saved = typeof localStorage !== "undefined" ? localStorage.getItem("yield-
 export const MODE: YieldMode = saved === "aave" && AAVE_AVAILABLE ? "aave" : "demo";
 export function setMode(m: YieldMode) { localStorage.setItem("yield-mode", m); location.reload(); }
 
-export const ADDR = MODE === "aave" ? AAVE_ADDR : DEMO_ADDR;
+/** The party game (4-10 players) runs on the main game's token and vault: Zama's official USDT / cUSDT. */
+export const PARTY_ADDR = (env.VITE_PARTY_GAME_ADDRESS ?? "") as Addr;
+export const PARTY_DEPLOY_BLOCK = Number(env.VITE_PARTY_DEPLOY_BLOCK ?? 0);
+export const PARTY_AVAILABLE = /^0x[0-9a-fA-F]{40}$/.test(PARTY_ADDR);
+
+export const ADDR = MODE === "aave" ? AAVE_ADDR : MAIN_ADDR;
 /** Stake token and confidential payout token names for the current mode. */
 // The main game runs on Zama's official testnet cUSDT (VITE_TOKEN_SYMBOL=USDT); older builds used our own tUSD.
 const MAIN_SYM: string = env.VITE_TOKEN_SYMBOL ?? "tUSD";
