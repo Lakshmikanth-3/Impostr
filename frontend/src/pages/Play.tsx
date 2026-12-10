@@ -3,7 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { Avatar, CHARACTER_NAMES, KINDS, type Kind } from "../components/Avatar";
 import { ErrorBox, ModeSwitch, TxStatus, useProfiles, type TxState } from "../components/ui";
 import { useWallet } from "../lib/wallet";
-import { SYM, isDeployed } from "../lib/config";
+import { MODE, PARTY_AVAILABLE, SYM, isDeployed } from "../lib/config";
+import { PartyPlay } from "./PartyPlay";
 import { createRoom, ensureAllowance, friendlyError, getRoom, joinRoom, myRoomIds, openRoomIds, quickMatch, tokenBalance, type Room } from "../lib/game";
 import { fmt, toUnits } from "../lib/format";
 import { NAME_RE, profilesOnline, saveProfile } from "../lib/profiles";
@@ -185,8 +186,11 @@ export function Play() {
   return (
     <NeedWallet>
       <div className="wrap stack" style={{ padding: "32px 24px", gap: 24 }}>
-        <ModeSwitch />
         <PlayerSetup />
+        {PARTY_AVAILABLE && MODE !== "aave" && <PartyPlay />}
+        <h2 className="tag" style={{ alignSelf: "flex-start" }}>{PARTY_AVAILABLE && MODE !== "aave" ? "QUICK 4-PLAYER GAME" : "PLAY"}</h2>
+        <span className="small" style={{ marginTop: -14 }}>One clue round and one vote, about 5 minutes. Here you can also switch the yield source to real Aave interest.</span>
+        <ModeSwitch />
         <QuickMatch />
         <div className="grid" style={{ "--min": "420px" } as React.CSSProperties}><CreateRoom /><JoinRoom /></div>
       </div>
