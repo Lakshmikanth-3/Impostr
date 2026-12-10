@@ -52,8 +52,8 @@ export function Leaderboard() {
         </div>
       )}
       {!!stats?.length && (
-        <div className="panel" style={{ overflowX: "auto" }}>
-          <table>
+        <div className="panel" style={{ overflowX: "auto", maxWidth: "100%", minWidth: 0 }}>
+          <table style={{ minWidth: 0 }}>
             <thead><tr><th>#</th><th>Player</th><th>Games</th><th>Crew wins</th><th>Imposter wins</th><th>Win rate</th></tr></thead>
             <tbody>{stats.slice(0, 50).map((s, i) => { const p = prof[s.address]; return (
               <tr key={s.address}><td><b>{i + 1}</b></td><td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}>{p && <span className="avatar" style={{ width: 34, height: 34, borderRadius: 8 }}><Avatar kind={p.kind} size="100%" /></span>}<b>{p?.name}</b> <a className="small muted" href={`${ETHERSCAN}/address/${s.address}`} target="_blank" rel="noreferrer" title="View on Etherscan">{short(s.address)} ↗</a></span></td><td>{s.games}</td><td>{s.crew}</td><td>{s.imp}</td><td>{Math.round((100 * s.wins) / s.games)}%</td></tr>); })}</tbody>
@@ -101,7 +101,7 @@ export function WalletPage() {
   const [err, setErr] = useState<string>();
   const refresh = () => w.address && tokenBalance(w.address).then(setBal).catch(() => {});
   useEffect(() => { refresh(); }, [w.address]); // eslint-disable-line react-hooks/exhaustive-deps
-  const run = async (fn: () => Promise<unknown>) => { setErr(undefined); try { await fn(); refresh(); } catch (e) { setErr(friendlyError(e)); setTx(null); } };
+  const run = async (fn: () => Promise<unknown>) => { setErr(undefined); try { await fn(); refresh(); setTimeout(refresh, 4000); /* public RPCs can lag a block behind */ } catch (e) { setErr(friendlyError(e)); setTx(null); } };
   return (
     <NeedWallet title="CONNECT YOUR WALLET TO SEE YOUR BALANCES">
       <div className="wrap stack" style={{ padding: "32px 24px", gap: 20 }}>
