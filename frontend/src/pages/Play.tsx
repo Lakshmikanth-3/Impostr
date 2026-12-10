@@ -30,7 +30,7 @@ export function NeedWallet({ children, title = "CONNECT YOUR WALLET TO PLAY" }: 
   if (!w.onSepolia) return (
     <div className="wrap stack" style={{ padding: "48px 24px", alignItems: "center", textAlign: "center" }}>
       <h1 style={{ fontSize: 44 }}>WRONG NETWORK</h1>
-      <p style={{ margin: 0 }}>Imposter Yield runs on the Sepolia testnet.</p>
+      <p style={{ margin: 0 }}>Impostr Yield runs on the Sepolia testnet.</p>
       <button className="btn" onClick={() => w.switchToSepolia().catch(() => {})}>Switch to Sepolia</button>
     </div>
   );

@@ -43,7 +43,7 @@ export function Home() {
     <>
       <section className="wrap" style={{ padding: "48px 24px 56px", display: "flex", flexWrap: "wrap", gap: 40, alignItems: "center" }}>
         <div className="stack" style={{ flex: "1 1 440px", minWidth: 0, gap: 20 }}>
-          <h1 className="tag" style={{ fontSize: "clamp(48px,7vw,84px)", padding: "12px 24px 16px", transform: "rotate(-1.5deg)" }}>IMPOSTER YIELD!</h1>
+          <h1 className="tag" style={{ fontSize: "clamp(48px,7vw,84px)", padding: "12px 24px 16px", transform: "rotate(-1.5deg)" }}>IMPOSTR YIELD!</h1>
           <p className="display" style={{ margin: 0, fontSize: 34 }}>Find the imposter. Keep your secrets. Win the yield.</p>
           <p style={{ margin: 0, fontSize: 22, maxWidth: 560 }}>A multiplayer social deduction game powered by confidential blockchain technology. Nobody knows your secret identity until the final reveal.</p>
           <div className="row">

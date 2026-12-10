@@ -46,7 +46,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {demo && <div className="banner"><span>SIMULATED DEMO — NO BLOCKCHAIN TRANSACTIONS</span></div>}
       <header className="top">
         <div className="wrap">
-          <Link to="/" className="logo">IMPOSTER YIELD!</Link>
+          <Link to="/" className="logo">IMPOSTR YIELD!</Link>
           <button className="btn ghost menu-btn" aria-expanded={menu} aria-controls="main-nav" onClick={() => setMenu(!menu)}>{menu ? "Close ✕" : "Menu ☰"}</button>
           <nav id="main-nav" className={"main" + (menu ? " open" : "")} aria-label="Main" onClick={() => setMenu(false)}>
             {NAV.map(([to, label]) => <NavLink key={to} to={to} end={to === "/"}>{label}</NavLink>)}
@@ -57,7 +57,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <main id="main">{children}</main>
       <footer>
         <div className="wrap stack" style={{ padding: "28px 24px", gap: 8 }}>
-          <span className="display" style={{ fontSize: 26 }}>IMPOSTER YIELD!</span>
+          <span className="display" style={{ fontSize: 26 }}>IMPOSTR YIELD!</span>
           <span><b>{DISCLAIMER}</b></span>
           <span className="small">Runs on the Sepolia testnet with test tokens only. Built with Fully Homomorphic Encryption on the Zama Protocol. <a href={GITHUB_URL} target="_blank" rel="noreferrer">Source on GitHub</a></span>
           {isDeployed() && <span className="small">Contracts on Sepolia: <a href={`${ETHERSCAN}/address/${ADDR.game}`} target="_blank" rel="noreferrer">Game</a> · <a href={`${ETHERSCAN}/address/${ADDR.token}`} target="_blank" rel="noreferrer">{SYM}</a> · <a href={`${ETHERSCAN}/address/${ADDR.cToken}`} target="_blank" rel="noreferrer">{CSYM} (ERC-7984)</a> · <a href={`${ETHERSCAN}/address/${ADDR.vault}`} target="_blank" rel="noreferrer">{MODE === "aave" ? "Aave yield vault" : "Yield vault"}</a></span>}
