@@ -18,9 +18,17 @@ export function HowToPlay() {
         ))}
       </ol>
       <div className="grid" style={{ "--min": "300px" } as React.CSSProperties}>
-        <div className="panel stack" style={{ background: "var(--mint)" }}><h2 style={{ fontSize: 28 }}>THE CREW (3 PLAYERS)</h2><span>You know the secret word. Give clues that show you know it, without making it easy for the imposter to guess. Then vote for the player whose clue didn't fit.</span></div>
-        <div className="panel stack" style={{ background: "var(--pink)" }}><h2 style={{ fontSize: 28 }}>THE IMPOSTER (1 PLAYER)</h2><span>You don't know the word. Listen to the others, then give a clue vague enough to blend in. Survive the vote and you take all the yield.</span></div>
-        <div className="panel stack" style={{ background: "var(--butter)" }}><h2 style={{ fontSize: 28 }}>HOW THE WINNER IS DECIDED</h2><span>The crew wins only if the imposter gets more votes than everyone else. A tie, or the wrong player on top, means the imposter got away.</span></div>
+        <div className="panel stack" style={{ background: "var(--mint)" }}><h2 style={{ fontSize: 28 }}>THE CREW</h2><span>You know the secret word. Give clues that show you know it, without making it easy for the imposter to guess. Then vote out the player whose clues didn't fit.</span></div>
+        <div className="panel stack" style={{ background: "var(--pink)" }}><h2 style={{ fontSize: 28 }}>THE IMPOSTER (1, OR 2 AT 8-10 PLAYERS)</h2><span>You don't know the word. Listen to the others, then give clues vague enough to blend in. Survive every vote and the imposters take all the yield.</span></div>
+        <div className="panel stack" style={{ background: "var(--butter)" }}><h2 style={{ fontSize: 28 }}>HOW THE WINNER IS DECIDED</h2><span>After each vote the most-voted player is out (a tie removes nobody). The crew wins once every imposter is out. If an imposter is still in when the vote rounds run out, the imposters win.</span></div>
+      </div>
+      <div className="panel stack" style={{ overflowX: "auto" }}>
+        <h2 style={{ fontSize: 28 }}>ROUNDS BY TABLE SIZE (PARTY GAME)</h2>
+        <table style={{ borderCollapse: "collapse", width: "100%" }}>
+          <thead><tr><th style={{ textAlign: "left" }}>Players</th><th style={{ textAlign: "left" }}>Imposters</th><th style={{ textAlign: "left" }}>Clue rounds before 1st vote</th><th style={{ textAlign: "left" }}>Most vote rounds</th></tr></thead>
+          <tbody>{[4, 5, 6, 7, 8, 9, 10].map((n) => <tr key={n} style={{ borderTop: "2px dashed var(--ink)" }}><td>{n}</td><td>{n >= 8 ? 2 : 1}</td><td>2</td><td>{Math.floor((n - 1) / 2)}</td></tr>)}</tbody>
+        </table>
+        <span className="small">Before each vote after the first there is 1 more clue round. The quick 4-player game has 1 clue round and 1 vote.</span>
       </div>
       <div className="panel stack" style={{ background: "var(--sky)" }}>
         <h2 style={{ fontSize: 28 }}>PRACTICE ROUND</h2>
