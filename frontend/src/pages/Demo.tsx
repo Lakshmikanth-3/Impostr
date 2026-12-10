@@ -7,6 +7,7 @@ import { CHARACTER_NAMES, type Kind } from "../lib/characters";
 import { Reveal } from "../components/Reveal";
 import type { Profile } from "../lib/profiles";
 import { WORDS } from "../lib/words";
+import { CSYM, SYM } from "../lib/config";
 import { clueError } from "../lib/clues";
 
 const DEMO_CLUES: Record<string, string[]> = {
@@ -53,7 +54,13 @@ function DemoRound({ onPlayAgain }: { onPlayAgain: () => void }) {
     if (stage !== "clues" || clues.length === 0 || clues.length >= 4) return;
     const seat = clues.length;
     const t = setTimeout(() => {
-      setClues((c) => [...c, seat === setup.imposter ? setup.vague : setup.pool[seat]]);
+      // Bots never repeat a clue that was already given: they fall back to the spare clue in slot 0.
+      setClues((c) => {
+        const own = seat === setup.imposter ? setup.vague : setup.pool[seat];
+        const used = c.map((x) => x.toLowerCase());
+        const pick = [own, setup.pool[0], ...VAGUE].find((x) => !used.includes(x.toLowerCase())) ?? own;
+        return [...c, pick];
+      });
     }, 1200);
     return () => clearTimeout(t);
   }, [stage, clues, setup]);
@@ -104,12 +111,13 @@ function DemoRound({ onPlayAgain }: { onPlayAgain: () => void }) {
               <form className="row" onSubmit={(e) => { e.preventDefault(); if (myClue.trim() && !clueErr) setClues([myClue.trim()]); }}>
                 <label htmlFor="dc">Your clue</label><input id="dc" value={myClue} maxLength={24} onChange={(e) => setMyClue(e.target.value)} placeholder="One word" autoFocus />
                 <button className="btn" disabled={!myClue.trim() || !!clueErr}>Submit clue</button>
+                {!myClue.trim() && <span className="small" style={{ flexBasis: "100%" }}>Type one word that hints at your card.</span>}
                 {clueErr && <b role="alert" style={{ color: "#C4262C", flexBasis: "100%" }}>{clueErr}</b>}
               </form>
             )}
             {stage === "vote" && (
               <div className="stack" style={{ gap: 10 }}>
-                <b>Who is the imposter?</b>
+                <b>{imMe ? "Who do you want voted out? Blame a crew member." : "Who is the imposter?"}</b>
                 <div className="row">{players.map((p, i) => i > 0 && <button key={i} className={"btn " + (pick === i ? "" : "ghost")} onClick={() => setPick(i)}>{p.name}</button>)}</div>
                 {pick !== undefined && <div className="row"><span>Seal your vote for <b>{players[pick].name}</b>? You can't change it after.</span><button className="btn" onClick={seal}>Seal your vote</button></div>}
               </div>
@@ -121,7 +129,7 @@ function DemoRound({ onPlayAgain }: { onPlayAgain: () => void }) {
       {stage === "reveal" && votes && (
         <section className="panel">
           <Reveal d={{ players, imposter: setup.imposter, word: setup.wordIndex, votes, crewWon, stake: 10_000_000n, yieldPerWinner: crewWon ? 333_333n : 1_000_000n, me: 0, simulated: true }} onPlayAgain={onPlayAgain} />
-          <p className="small">Demo numbers are made up: a 10 tUSD stake and 1.00 tUSD of yield, paid out as ctUSD. <Link to="/play">Play a real round on Sepolia →</Link></p>
+          <p className="small">Demo numbers are made up: a 10 {SYM} stake and 1.00 {SYM} of yield, paid out as {CSYM}. <Link to="/play">Play a real round on Sepolia →</Link></p>
         </section>
       )}
     </div>
