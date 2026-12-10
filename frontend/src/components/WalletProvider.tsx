@@ -1,25 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { BrowserProvider, JsonRpcProvider, type Eip1193Provider, type JsonRpcSigner } from "ethers";
-import { RPC_URL, SEPOLIA_HEX, SEPOLIA_ID } from "./config";
-
-type Eth = Eip1193Provider & { on?: (e: string, f: (...a: unknown[]) => void) => void; removeListener?: (e: string, f: (...a: unknown[]) => void) => void };
-declare global { interface Window { ethereum?: Eth } }
-
-export const readProvider = new JsonRpcProvider(RPC_URL, SEPOLIA_ID, { staticNetwork: true });
-
-type Wallet = {
-  address?: string;
-  chainId?: number;
-  hasWallet: boolean;
-  onSepolia: boolean;
-  connecting: boolean;
-  connect: () => Promise<void>;
-  switchToSepolia: () => Promise<void>;
-  disconnect: () => void;
-  getSigner: () => Promise<JsonRpcSigner>;
-};
-
-const Ctx = createContext<Wallet | null>(null);
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { BrowserProvider } from "ethers";
+import { RPC_URL, SEPOLIA_HEX, SEPOLIA_ID } from "../lib/config";
+import { WalletCtx, type Wallet } from "../lib/wallet";
 
 export function WalletProvider({ children }: { children: ReactNode }) {
   const [address, setAddress] = useState<string>();
@@ -69,11 +51,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     connect, switchToSepolia, disconnect: () => setAddress(undefined), getSigner,
   }), [address, chainId, eth, connecting, connect, switchToSepolia, getSigner]);
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <WalletCtx.Provider value={value}>{children}</WalletCtx.Provider>;
 }
 
-export function useWallet() {
-  const w = useContext(Ctx);
-  if (!w) throw new Error("useWallet outside WalletProvider");
-  return w;
-}
