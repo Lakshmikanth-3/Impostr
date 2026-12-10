@@ -14,8 +14,13 @@ const func: DeployFunction = async function (hre: HardhatRuntimeEnvironment) {
   if (!vars.has("PRIVATE_KEY") && !vars.has("MNEMONIC")) throw new Error("Set PRIVATE_KEY (or MNEMONIC) first.");
   const { deployer } = await hre.getNamedAccounts();
   const vault = await hre.deployments.get("MockYieldVaultUSDT");
+  // Pay what the network charges now (Sepolia's base fee is often tiny) instead of a high default cap.
+  const base = (await hre.ethers.provider.getBlock("latest"))?.baseFeePerGas ?? 1_000_000_000n;
+  const tip = 1_000_000n; // 0.001 gwei
   const game = await hre.deployments.deploy("ImposterParty", {
     from: deployer,
+    maxPriorityFeePerGas: tip.toString(),
+    maxFeePerGas: (base * 3n + tip).toString(),
     args: [USDT_MOCK, vault.address, CUSDT_MOCK, deployer],
     log: true,
   });
