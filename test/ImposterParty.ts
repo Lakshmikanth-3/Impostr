@@ -288,6 +288,23 @@ describe("ImposterParty (4-10 players, rounds, eliminations)", function () {
     for (let i = 0; i < 3; i++) expect(await cBal(players[i])).to.be.gte(STAKE);
   });
 
+  it("packed tally: out-of-range votes count for nobody and never spill into another seat", async function () {
+    const id = await room(6);
+    await clueUntilVote(id);
+    // Seats 0-2 vote for seat 6, 15 and 255 (no such seats); seats 3-5 all vote for seat 5.
+    const target = (i: number) => [6, 15, 255, 5, 5, 5][i];
+    expect(await voteRound(id, target)).to.equal(5);
+    const r = await game.getRoom(id);
+    expect([...r.lastTally].slice(0, 6).map(Number)).to.deep.equal([0, 0, 0, 0, 0, 3]);
+  });
+
+  it("packed tally: 10 votes for one seat are counted exactly", async function () {
+    const id = await room(10);
+    await clueUntilVote(id);
+    expect(await voteRound(id, () => 9)).to.equal(9);
+    expect(Number((await game.getRoom(id)).lastTally[9])).to.equal(10);
+  });
+
   it("rejects a tampered tally", async function () {
     const id = await room(4);
     await clueUntilVote(id);
