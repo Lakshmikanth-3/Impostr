@@ -102,7 +102,7 @@ export function Home() {
           </div>
           <div className="panel stack" style={{ background: "var(--peach)" }}>
             <h2 style={{ fontSize: 30 }}>HOW THE YIELD WORKS</h2>
-            <span>All four stakes sit in a yield vault while you play. Afterwards everyone gets their stake back, and the winners split what it earned.</span>
+            <span>Every stake sits in a yield vault while you play. Afterwards everyone gets their stake back, and the winners split what it earned.</span>
           </div>
           <div className="panel stack" style={{ background: "var(--pink)" }}>
             <h2 style={{ fontSize: 30 }}>PROVABLY VERIFIED RESULTS</h2>

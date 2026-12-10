@@ -6,7 +6,7 @@ import { ADDR, CSYM, DISCLAIMER, ETHERSCAN, GITHUB_URL, MODE, SYM, isDeployed } 
 import { short } from "../lib/format";
 import { Avatar } from "./Avatar";
 
-const NAV = [["/", "Home"], ["/play", "Play"], ["/how-to-play", "How to play"], ["/leaderboard", "Leaderboard"], ["/faq", "FAQ"], ["/privacy", "Privacy"]] as const;
+const NAV = [["/", "Home"], ["/play", "Play"], ["/demo", "Try the demo"], ["/how-to-play", "How to play"], ["/leaderboard", "Leaderboard"], ["/faq", "FAQ"], ["/privacy", "Privacy"]] as const;
 
 function WalletButton() {
   const w = useWallet();
@@ -44,6 +44,7 @@ export function Layout({ children }: { children: ReactNode }) {
     <>
       <a href="#main" className="sr-only" style={{ position: "absolute", left: -9999 }}>Skip to content</a>
       {demo && <div className="banner"><span>SIMULATED DEMO — NO BLOCKCHAIN TRANSACTIONS</span></div>}
+      <div className="small" role="note" style={{ textAlign: "center", padding: "4px 12px", background: "var(--ink)", color: "var(--paper)" }}>{DISCLAIMER}</div>
       <header className="top">
         <div className="wrap">
           <Link to="/" className="logo">IMPOSTR YIELD!</Link>

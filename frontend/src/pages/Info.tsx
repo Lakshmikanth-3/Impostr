@@ -69,7 +69,7 @@ export function Privacy() {
         <span>• Clues are public on purpose. What you say can give you away.</span>
         <span>• This app keeps your decrypted card only in memory while the tab is open. It never saves it to storage, logs or URLs.</span>
         <span>• Player names and characters are stored off-chain in a small database, signed by your wallet. They are public.</span>
-        <span><b>{DISCLAIMER}</b> It has not been audited.</span>
+        <span><b>{DISCLAIMER}</b></span>
       </div>
     </Page>
   );
