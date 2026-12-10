@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
 import { ErrorBox, TxStatus } from "../components/ui";
 import { NeedWallet } from "./Play";
-import { clueError } from "../lib/clues";
+import { MAX_CLUE_BYTES, clueBlock } from "../lib/clues";
 import { SecretCard } from "./Room";
 import { useWallet } from "../lib/wallet";
 import { friendlyError } from "../lib/game";
@@ -13,7 +13,7 @@ import {
   pFinalizeTally, pJoin, pRequestTally, pSkip, pStart, pVote, partyAllowance, partyLogs, partyRead, voteRoundsFor, type PRoom,
 } from "../lib/party";
 import { fallbackProfile, type Profile } from "../lib/profiles";
-import { wordAt } from "../lib/words";
+import { IMPOSTER_CARD, wordAt } from "../lib/words";
 import { fmt, short, ZERO } from "../lib/format";
 import { ETHERSCAN } from "../lib/config";
 
@@ -27,7 +27,7 @@ export function PartyRules({ n }: { n: number }) {
   const imps = impostersFor(n), votes = voteRoundsFor(n);
   return (
     <span className="small">
-      <b>{n} players:</b> {imps} imposter{imps > 1 ? "s" : ""} · 2 clue rounds, then a vote · up to {votes} vote round{votes > 1 ? "s" : ""} (1 more clue round before each).
+      <b>{n} players:</b> {imps} imposter{imps > 1 ? "s" : ""} · 2 clue rounds, then a vote{votes > 1 ? <> · up to {votes} votes, with 1 more clue round before each later vote</> : " · 1 vote decides the game"}.
       The most-voted player is out and only their role is revealed; a tie removes nobody. The crew wins by voting out every imposter.
     </span>
   );
@@ -54,6 +54,7 @@ export function PartyRoom() {
   const [roles, setRoles] = useState<Record<number, boolean>>({});
   const [settled, setSettled] = useState<{ tx: string; perWinner: bigint }>();
   const [clue, setClue] = useState("");
+  const [myCard, setMyCard] = useState<number>(); // set once you open your card; never stored
   const [pick, setPick] = useState<number>();
 
   const reload = useCallback(() => {
@@ -78,6 +79,8 @@ export function PartyRoom() {
   }, [room?.phase, id, settled]);
 
   const act = useAction(reload);
+  const { clearErr } = act;
+  useEffect(() => { clearErr(); }, [room?.phase, room?.voteRound]); // eslint-disable-line react-hooks/exhaustive-deps
   const raw = useProfiles(room ? room.players.filter((p) => p !== ZERO) : []);
   if (loadErr) return <div className="wrap" style={{ padding: 32 }}><ErrorBox error={loadErr} onRetry={reload} /></div>;
   if (!room) return <div className="wrap" style={{ padding: 32 }}><span className="spin" style={{ display: "inline-block", borderColor: "var(--lilac)", borderTopColor: "var(--ink)" }} /> Loading room…</div>;
@@ -87,6 +90,7 @@ export function PartyRoom() {
   const profiles: Profile[] = room.players.slice(0, Math.max(n, room.joined)).map((a) => raw[a.toLowerCase()] ?? fallbackProfile(a));
   const me = w.address ? room.players.findIndex((p) => p.toLowerCase() === w.address!.toLowerCase()) : -1;
   const sign = async () => w.getSigner();
+  const secret = myCard !== undefined && myCard !== IMPOSTER_CARD ? wordAt(myCard) : undefined;
   const isHost = !!w.address && room.host.toLowerCase() === w.address.toLowerCase();
   const out = (i: number) => room.eliminated[i];
   const roleOf = (i: number) => (roles[i] === undefined ? "" : roles[i] ? " · IMPOSTER" : " · crew");
@@ -109,6 +113,12 @@ export function PartyRoom() {
   const seats = (note?: (i: number) => string | undefined) => (
     <div className="grid" style={{ "--min": "120px" } as React.CSSProperties}>{Array.from({ length: n }, (_, i) => seat(i, note?.(i)))}</div>
   );
+  const lastVote = room.voteRound > 0 && (
+    <div className="panel flat" style={{ padding: 12 }}>
+      <b>Last vote (round {room.voteRound}):</b> {room.lastEliminated === NONE ? "a tie or no votes, so nobody was voted out." : <>{profiles[room.lastEliminated]?.name} was voted out and was <b>{room.lastWasImposter ? "an IMPOSTER" : "crew"}</b>.</>}{" "}
+      Verified totals: {Array.from({ length: room.joined }, (_, i) => `${profiles[i]?.name} ${room.lastTally[i]}`).join(" · ")}
+    </div>
+  );
   const totalClueRounds = room.phase === "Lobby" ? 0 : room.clueRound + (room.phase === "Clues" ? 1 : 0);
 
   return (
@@ -118,7 +128,7 @@ export function PartyRoom() {
         <span className="row">
           <span className="chip">Stake {fmt(room.stake)} {PARTY_SYM}</span>
           <span className="chip">{room.phase === "Lobby" ? `${room.joined}/${room.maxPlayers} seated` : `${room.aliveCount}/${room.joined} still in`}</span>
-          {room.phase !== "Lobby" && room.phase !== "Cancelled" && <span className="chip">Vote round {Math.min(room.voteRound + (["Voting", "Tallying"].includes(room.phase) ? 1 : 0), room.maxVoteRounds) || "–"} of {room.maxVoteRounds}</span>}
+          {room.phase !== "Lobby" && room.phase !== "Cancelled" && <span className="chip">Vote {Math.min(room.voteRound + (["Clues", "Voting", "Tallying"].includes(room.phase) ? 1 : 0), room.maxVoteRounds)} of {room.maxVoteRounds}</span>}
           <span className="chip" style={{ background: "var(--butter)" }}>{PHASE_LABEL[room.phase] ?? room.phase}</span>
         </span>
       </div>
@@ -131,7 +141,7 @@ export function PartyRoom() {
           {now < room.lobbyDeadline && <ShareLink id={idStr!} />}
           <span>
             {now < room.lobbyDeadline
-              ? <>The game starts when all {room.maxPlayers} seats fill{room.joined >= 4 ? <>, or when the host starts it now with {room.joined} players</> : null}. Room closes in <b>{left(room.lobbyDeadline, now)}</b>.</>
+              ? <>The game starts when all {room.maxPlayers} seats fill{room.joined >= 4 ? <>, or when the host starts it now with {room.joined} players</> : null}. Room closes in <b>{left(room.lobbyDeadline, now)}</b>. If fewer than 4 players join by then, anyone can cancel the room and every stake is refunded in full.</>
               : room.joined >= 4 ? <>The lobby time is over. Anyone can start the game with the {room.joined} players seated.</> : <>The room didn't get 4 players in time. Anyone can cancel it and everyone gets their stake back.</>}
           </span>
           <div className="row">
@@ -154,11 +164,20 @@ export function PartyRoom() {
                 {seats((i) => (out(i) ? undefined : room.clues[room.clueRound][i] ? `“${room.clues[room.clueRound][i]}”` : i === room.clueTurn ? "thinking…" : i < room.clueTurn ? "(skipped)" : ""))}
                 <span>Time left in this round: <b>{left(deadline, now)}</b></span>
                 {me === room.clueTurn && !iAmOut && (
-                  <form className="row" onSubmit={(e) => { e.preventDefault(); act.run("Submit clue", async (st) => pClue(await sign(), id, clue.trim(), st)).then(() => setClue("")); }}>
-                    <label htmlFor="pclue">Your clue</label><input id="pclue" value={clue} maxLength={24} onChange={(e) => setClue(e.target.value)} placeholder="One word" />
-                    <button className="btn" disabled={act.busy || !clue.trim() || !!clueError(clue) || new TextEncoder().encode(clue.trim()).length > 24}>Submit clue</button>
-                    {clueError(clue) && <b role="alert" style={{ color: "#C4262C", flexBasis: "100%" }}>{clueError(clue)}</b>}
-                  </form>
+                  myCard === undefined ? (
+                  <b>Reveal your card first (it's on the right). Then the clue box checks you never say your own word.</b>
+                ) : (
+                <form className="row" onSubmit={(e) => {
+                  e.preventDefault();
+                  const c = clue.trim(); // send exactly what passed the check
+                  if (act.busy || clueBlock(c, secret)) return;
+                  act.run("Submit clue", async (st) => pClue(await sign(), id, c, st)).then((ok) => ok && setClue(""));
+                }}>
+                  <label htmlFor="pclue">Your clue</label><input id="pclue" value={clue} maxLength={MAX_CLUE_BYTES} onChange={(e) => setClue(e.target.value)} placeholder="One word" />
+                  <button className="btn" disabled={act.busy || !!clueBlock(clue, secret)}>Submit clue</button>
+                  {clue.trim() !== "" && clueBlock(clue, secret) && <b role="alert" style={{ color: "#C4262C", flexBasis: "100%" }}>{clueBlock(clue, secret)}</b>}
+                </form>
+                )
                 )}
                 {now >= deadline && <button className="btn ghost" disabled={act.busy} onClick={() => act.run("Skip missing clues", async (st) => pSkip(await sign(), id, st))}>Time's up: skip missing clues</button>}
               </section>
@@ -171,12 +190,12 @@ export function PartyRoom() {
                 <span>Time left: <b>{left(deadline, now)}</b></span>
                 {me >= 0 && !iAmOut && !room.hasVoted[me] && now < deadline && (
                   <div className="stack" style={{ gap: 10 }}>
-                    <b>Who is {room.numImposters - room.impostersCaught > 1 ? "an" : "the"} imposter? The most-voted player is out.</b>
+                    <b>{myCard === IMPOSTER_CARD ? "Who do you want voted out? Blame a crew member." : `Who is ${room.numImposters - room.impostersCaught > 1 ? "an" : "the"} imposter?`} The most-voted player is out.</b>
                     <div className="row">{profiles.map((p, i) => i !== me && !out(i) && <button key={i} className={"btn " + (pick === i ? "" : "ghost")} onClick={() => setPick(i)}>{p.name}</button>)}</div>
                     {pick !== undefined && (
                       <div className="panel flat row" style={{ padding: 12 }}>
                         <span style={{ flex: "1 1 200px" }}>Seal your vote for <b>{profiles[pick].name}</b>? It's encrypted in your browser: nobody will ever see who you chose, only the totals.</span>
-                        <button className="btn" disabled={act.busy} onClick={() => act.run("Seal vote", async (st) => pVote(await sign(), id, pick, st)).then(() => setPick(undefined))}>Seal your vote</button>
+                        <button className="btn" disabled={act.busy} onClick={() => act.run("Seal vote", async (st) => pVote(await sign(), id, pick, st)).then((ok) => ok && setPick(undefined))}>{act.busy ? "Sealing…" : "Seal your vote"}</button>
                       </div>
                     )}
                   </div>
@@ -203,12 +222,7 @@ export function PartyRoom() {
               </section>
             )}
 
-            {room.voteRound > 0 && room.phase !== "RoleReveal" && room.phase !== "Tallying" && (
-              <div className="panel flat" style={{ padding: 12 }}>
-                <b>Last vote:</b> {room.lastEliminated === NONE ? "a tie, so nobody was voted out." : <>{profiles[room.lastEliminated]?.name} was voted out and was <b>{room.lastWasImposter ? "an IMPOSTER" : "crew"}</b>.</>}{" "}
-                Totals: {Array.from({ length: room.joined }, (_, i) => `${profiles[i]?.name} ${room.lastTally[i]}`).join(" · ")}
-              </div>
-            )}
+            {room.voteRound > 0 && room.phase !== "RoleReveal" && room.phase !== "Tallying" && lastVote}
 
             {totalClueRounds > 0 && (
               <section className="panel stack" style={{ gap: 6 }}>
@@ -225,7 +239,7 @@ export function PartyRoom() {
               </section>
             )}
           </div>
-          {me >= 0 ? <SecretCard roomId={id} decrypt={pDecryptMyCard} /> : <div className="panel">You're watching this room. Only seated players have cards.</div>}
+          {me >= 0 ? <SecretCard roomId={id} decrypt={pDecryptMyCard} onOpen={setMyCard} /> : <div className="panel">You're watching this room. Only seated players have cards.</div>}
         </div>
       )}
 
@@ -241,6 +255,8 @@ export function PartyRoom() {
         <section className="panel stack" style={{ background: "var(--paper)" }}>
           <h2 style={{ fontSize: 34 }}>{room.crewWon ? "CREW WINS" : room.numImposters > 1 ? "IMPOSTERS WIN" : "IMPOSTER WINS"}</h2>
           <span>The secret word was <b className="display" style={{ fontSize: 26 }}>{wordAt(room.revealedWord)}</b>. {room.numImposters > 1 ? "The imposters were" : "The imposter was"} <b>{[room.revealedImp1, room.revealedImp2].filter((x) => x !== NONE).map((i) => profiles[i]?.name).join(" and ")}</b>.</span>
+          {!room.crewWon && room.voteRound >= room.maxVoteRounds && <span>The crew used all {room.maxVoteRounds} vote{room.maxVoteRounds > 1 ? "s" : ""} for {room.joined} players without catching every imposter.</span>}
+          {lastVote}
           <div className="stack" style={{ gap: 4 }}>
             {profiles.map((p, i) => {
               const won = isImp(i) !== room.crewWon;
@@ -251,7 +267,7 @@ export function PartyRoom() {
             })}
           </div>
           <span className="small">Everyone gets their stake back; the winners split the yield, paid as private {PARTY_CSYM} (Zama's official confidential USDT). Each step was checked on-chain with a decryption proof.
-            {settled && <> <a href={`${ETHERSCAN}/tx/${settled.tx}`} target="_blank" rel="noreferrer">Settlement transaction ({short(settled.tx)})</a></>}</span>
+            {settled && <> <a href={`${ETHERSCAN}/tx/${settled.tx}`} target="_blank" rel="noreferrer">Settlement transaction ({short(settled.tx)})</a>. Any player can send this last step, so it may come from another player’s address.</>}</span>
           <Link className="btn" to="/play" style={{ alignSelf: "flex-start" }}>Play again</Link>
         </section>
       )}
