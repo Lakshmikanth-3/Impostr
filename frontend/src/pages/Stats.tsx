@@ -1,7 +1,8 @@
+import { useProfiles } from "../lib/hooks";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
-import { ErrorBox, ModeSwitch, TxStatus, useProfiles, type TxState } from "../components/ui";
+import { ErrorBox, ModeSwitch, TxStatus, type TxState } from "../components/ui";
 import { NeedWallet } from "./Play";
 import { useWallet } from "../lib/wallet";
 import { decryptMyCtusd, faucet, friendlyError, getRoom, settledRounds, tokenBalance } from "../lib/game";
@@ -28,10 +29,10 @@ async function buildStats(): Promise<Stat[]> {
 }
 
 function useStats() {
-  const [stats, setStats] = useState<Stat[]>();
+  const [stats, setStats] = useState<Stat[] | undefined>(() => (isDeployed() ? undefined : []));
   const [err, setErr] = useState<string>();
   const load = () => { setErr(undefined); buildStats().then(setStats).catch((e) => setErr(friendlyError(e))); };
-  useEffect(() => { if (isDeployed()) load(); else setStats([]); }, []);
+  useEffect(() => { if (isDeployed()) buildStats().then(setStats).catch((e) => setErr(friendlyError(e))); }, []);
   return { stats, err, load };
 }
 

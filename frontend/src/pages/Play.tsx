@@ -1,7 +1,10 @@
+import { useProfiles } from "../lib/hooks";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Avatar, CHARACTER_NAMES, KINDS, type Kind } from "../components/Avatar";
-import { ErrorBox, ModeSwitch, TxStatus, useProfiles, type TxState } from "../components/ui";
+import { Avatar } from "../components/Avatar";
+import { CHARACTER_NAMES, KINDS, type Kind } from "../lib/characters";
+import type { Profile } from "../lib/profiles";
+import { ErrorBox, ModeSwitch, TxStatus, type TxState } from "../components/ui";
 import { useWallet } from "../lib/wallet";
 import { MODE, PARTY_AVAILABLE, SYM, isDeployed } from "../lib/config";
 import { PartyPlay } from "./PartyPlay";
@@ -41,12 +44,17 @@ export function NeedWallet({ children, title = "CONNECT YOUR WALLET TO PLAY" }: 
 function PlayerSetup() {
   const w = useWallet();
   const me = useProfiles([w.address!])[w.address!.toLowerCase()];
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState<Kind>("detective");
+  // Re-mount the form once the saved profile arrives, so it starts from those values.
+  return <PlayerSetupForm key={me ? `${me.name}:${me.kind}` : "new"} me={me} />;
+}
+
+function PlayerSetupForm({ me }: { me?: Profile }) {
+  const w = useWallet();
+  const [name, setName] = useState(me?.name ?? "");
+  const [kind, setKind] = useState<Kind>(me?.kind ?? "detective");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
   const [saved, setSaved] = useState(false);
-  useEffect(() => { if (me) { setName((n) => n || me.name); setKind(me.kind); } }, [me]);
 
   const save = async () => {
     setErr(undefined); setBusy(true);
