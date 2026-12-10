@@ -65,7 +65,7 @@ const stake = parseUnits("5", 6);
 console.log(`Party game with ${N} players. Funder ${funder.address}: ${formatEther(await provider.getBalance(funder.address))} ETH`);
 console.log("1. Gas, tokens and approvals");
 for (const p of players.slice(1))
-  if ((await provider.getBalance(p.address)) < parseEther("0.002")) await tx(`fund ${p.address.slice(0, 8)}`, funder.sendTransaction({ to: p.address, value: parseEther("0.004") }));
+  if ((await provider.getBalance(p.address)) < parseEther("0.0002")) await tx(`fund ${p.address.slice(0, 8)}`, funder.sendTransaction({ to: p.address, value: parseEther("0.0004") }));
 for (const [i, p] of players.entries()) {
   if ((await token(p).balanceOf(p.address)) < stake) await tx(`P${i + 1} mint USDT`, call(token(p), "mint", p.address, parseUnits("100", 6)));
   await tx(`P${i + 1} approve`, call(token(p), "approve", G.address, stake));
