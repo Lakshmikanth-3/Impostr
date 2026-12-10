@@ -1,10 +1,11 @@
+import { left, useAction, useNow, useProfiles } from "../lib/hooks";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
-import { ErrorBox, TxStatus, useProfiles } from "../components/ui";
+import { ErrorBox, TxStatus } from "../components/ui";
 import { NeedWallet } from "./Play";
-import { clueError } from "./Demo";
-import { SecretCard, left, useAction, useNow } from "./Room";
+import { clueError } from "../lib/clues";
+import { SecretCard } from "./Room";
 import { useWallet } from "../lib/wallet";
 import { friendlyError } from "../lib/game";
 import {

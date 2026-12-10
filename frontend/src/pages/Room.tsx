@@ -1,35 +1,17 @@
+import { left, useAction, useNow, useProfiles } from "../lib/hooks";
 import { SYM } from "../lib/config";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
-import { ErrorBox, TxStatus, useProfiles, type TxState } from "../components/ui";
+import { ErrorBox, TxStatus } from "../components/ui";
 import { Reveal } from "../components/Reveal";
 import { NeedWallet } from "./Play";
-import { clueError } from "./Demo";
+import { clueError } from "../lib/clues";
 import { useWallet } from "../lib/wallet";
-import { cancelRoom, decryptMyCard, ensureAllowance, finalizeReveal, friendlyError, gameRead, getRoom, joinRoom, queryAll, requestReveal, seatOf, skipClue, submitClue, vote, type Room as R, type TxStep } from "../lib/game";
+import { cancelRoom, decryptMyCard, ensureAllowance, finalizeReveal, friendlyError, gameRead, getRoom, joinRoom, queryAll, requestReveal, seatOf, skipClue, submitClue, vote, type Room as R } from "../lib/game";
 import { fallbackProfile, type Profile } from "../lib/profiles";
 import { IMPOSTER_CARD, wordAt } from "../lib/words";
 import { fmt, ZERO } from "../lib/format";
-
-export function useNow() {
-  const [now, setNow] = useState(() => Date.now() / 1000);
-  useEffect(() => { const t = setInterval(() => setNow(Date.now() / 1000), 1000); return () => clearInterval(t); }, []);
-  return now;
-}
-export const left = (deadline: number, now: number) => { const s = Math.max(0, Math.floor(deadline - now)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
-
-/** Runs one contract action with status + friendly errors. */
-export function useAction(reload: () => void) {
-  const [tx, setTx] = useState<TxState>(null);
-  const [err, setErr] = useState<string>();
-  const run = async (label: string, fn: (step: TxStep) => Promise<unknown>) => {
-    setErr(undefined);
-    try { await fn((s, h) => setTx({ s, hash: h, label })); reload(); }
-    catch (e) { setErr(friendlyError(e)); setTx(null); }
-  };
-  return { tx, err, run, busy: !!tx && tx.s !== "done" };
-}
 
 function ShareRoom({ id }: { id: string }) {
   const [copied, setCopied] = useState(false);

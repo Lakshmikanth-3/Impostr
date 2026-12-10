@@ -1,10 +1,10 @@
+import { useProfiles } from "../lib/hooks";
 import { useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useWallet } from "../lib/wallet";
 import { ADDR, CSYM, DISCLAIMER, ETHERSCAN, GITHUB_URL, MODE, SYM, isDeployed } from "../lib/config";
 import { short } from "../lib/format";
 import { Avatar } from "./Avatar";
-import { useProfiles } from "./ui";
 
 const NAV = [["/", "Home"], ["/play", "Play"], ["/how-to-play", "How to play"], ["/leaderboard", "Leaderboard"], ["/faq", "FAQ"], ["/privacy", "Privacy"]] as const;
 
