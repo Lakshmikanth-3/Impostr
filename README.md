@@ -39,7 +39,9 @@ The main way to play is the full party version of the imposter game, `ImposterPa
 4. If an imposter is still in: one more clue round, then another vote.
 5. The crew wins when every imposter is out; the imposters win if one is still in when the vote rounds run out. Everyone gets their stake back; the winners split the yield as encrypted **cUSDT** (Zama's official confidential USDT).
 
-Full 10-player game on Sepolia: 2 imposters, a crew member voted out first, then both imposters caught in the next two votes ([settlement tx](https://sepolia.etherscan.io/tx/0x2bf73c085d0340002365d4308188e48e84e2132e90db0ce913a0cbdc5db05cc9)). Contract: [`ImposterParty` 0x8F41587343af436FF92113C80529Fe5b062cD4C3](https://sepolia.etherscan.io/address/0x8F41587343af436FF92113C80529Fe5b062cD4C3), verified on Sourcify.
+Full 10-player game on Sepolia: 2 imposters, a crew member voted out first, then both imposters caught in the next two votes ([settlement tx](https://sepolia.etherscan.io/tx/0x2bf73c085d0340002365d4308188e48e84e2132e90db0ce913a0cbdc5db05cc9)). That run used the first version, [0x8F41…D4C3](https://sepolia.etherscan.io/address/0x8F41587343af436FF92113C80529Fe5b062cD4C3).
+
+Live contract: [`ImposterParty` 0xcbB22BB20237f8Cad2839F3Fc0C3076Db33541DA](https://sepolia.etherscan.io/address/0xcbB22BB20237f8Cad2839F3Fc0C3076Db33541DA), verified on Sourcify. It packs every vote total into one encrypted `uint64`, which halves the gas of a 10-player game (40.5M to 19.7M). Full 5-player game on it: [settlement tx](https://sepolia.etherscan.io/tx/0xfb65324f952d60c67854ecb3f499121d0f9c0c3ef11be129e45538662b485815) (crew won; each player decrypted their own cUSDT balance).
 
 The original quick 4-player game (one clue round, one vote) is still on the Play page, with the choice of real Aave yield.
 
