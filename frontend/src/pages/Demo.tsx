@@ -2,10 +2,12 @@
 // No wallet, no transactions, no encryption, and nothing here is presented as a real result.
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Avatar, CHARACTER_NAMES, type Kind } from "../components/Avatar";
+import { Avatar } from "../components/Avatar";
+import { CHARACTER_NAMES, type Kind } from "../lib/characters";
 import { Reveal } from "../components/Reveal";
 import type { Profile } from "../lib/profiles";
 import { WORDS } from "../lib/words";
+import { clueError } from "../lib/clues";
 
 const DEMO_CLUES: Record<string, string[]> = {
   PIZZA: ["cheese", "slice", "oven", "pepperoni"], VOLCANO: ["lava", "eruption", "mountain", "ash"], PENGUIN: ["ice", "waddle", "tuxedo", "antarctic"],
@@ -17,16 +19,6 @@ const BOTS: Kind[] = ["hacker", "pirate", "alien"];
 const rnd = (n: number) => Math.floor(Math.random() * n);
 
 const shuffle = <T,>(a: T[]) => a.map((v) => [Math.random(), v] as const).sort((x, y) => x[0] - y[0]).map(([, v]) => v);
-
-/** One word, letters only, and never the secret word itself. Returns an error message or "". */
-export function clueError(clue: string, secret?: string) {
-  const c = clue.trim();
-  if (!c) return "";
-  if (/\s/.test(c)) return "One word only, no spaces.";
-  if (!/^[A-Za-z][A-Za-z'-]*$/.test(c)) return "Letters only.";
-  if (secret && c.toUpperCase().includes(secret.toUpperCase())) return "You can't say the secret word!";
-  return "";
-}
 
 export function Demo() {
   const [round, setRound] = useState(0);
