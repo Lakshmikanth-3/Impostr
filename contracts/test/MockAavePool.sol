@@ -5,12 +5,15 @@ import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 /// @notice Test-only aToken: a plain balance the mock pool mints and burns.
+error OnlyPool();
+error NoCash();
+
 contract MockAToken is ERC20 {
     address public immutable pool;
     constructor() ERC20("Mock aUSDC", "maUSDC") { pool = msg.sender; }
     function decimals() public pure override returns (uint8) { return 6; }
-    function mint(address to, uint256 a) external { require(msg.sender == pool); _mint(to, a); }
-    function burn(address from, uint256 a) external { require(msg.sender == pool); _burn(from, a); }
+    function mint(address to, uint256 a) external { if (msg.sender != pool) revert OnlyPool(); _mint(to, a); }
+    function burn(address from, uint256 a) external { if (msg.sender != pool) revert OnlyPool(); _burn(from, a); }
 }
 
 /// @notice Test-only stand-in for the Aave V3 Pool. `accrue` simulates interest; `setCash` simulates
@@ -28,7 +31,7 @@ contract MockAavePool {
     }
 
     function withdraw(address, uint256 amount, address to) external returns (uint256) {
-        require(!cashShort, "no cash");
+        if (cashShort) revert NoCash();
         aToken.burn(msg.sender, amount);
         asset.transfer(to, amount);
         return amount;
