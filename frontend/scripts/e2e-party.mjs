@@ -1,6 +1,7 @@
 // Full party game (4-10 players) on real Sepolia with the real Zama relayer and KMS.
 //   npm run e2e:party            10 players (default)
 //   npm run e2e:party -- 6       any size from 4 to 10
+//   npm run e2e:party -- 10 --room 1   continue an unfinished room
 // Player 1 is your PRIVATE_KEY wallet; the others are throwaway test wallets it tops up with a little
 // Sepolia ETH. Their keys are kept in .e2e-party-wallets.json (git-ignored) and reused by `npm run bots -- <room> --party`.
 // The script plays the real game flow: 2 clue rounds, then votes. In the first vote everyone wrongly
@@ -13,7 +14,8 @@ import { createConfig } from "@zama-fhe/sdk/ethers";
 import { node } from "@zama-fhe/sdk/node";
 import { sepolia } from "@zama-fhe/sdk/chains";
 
-const N = Number(process.argv.slice(2).find((a) => /^\d+$/.test(a)) ?? 10);
+const RESUME = process.argv.includes("--room") ? BigInt(process.argv[process.argv.indexOf("--room") + 1]) : null; // continue an existing room
+const N = Number(process.argv.slice(2).find((a, i, all) => /^\d+$/.test(a) && all[i - 1] !== "--room") ?? 10);
 if (N < 4 || N > 10) { console.log("Players must be 4-10"); process.exit(1); }
 const here = new URL("..", import.meta.url);
 const dep = (name) => JSON.parse(fs.readFileSync(new URL(`../deployments/sepolia/${name}.json`, here), "utf8"));
@@ -63,21 +65,24 @@ const token = (w) => new Contract(USDT, ERC20, w);
 const stake = parseUnits("5", 6);
 
 console.log(`Party game with ${N} players. Funder ${funder.address}: ${formatEther(await provider.getBalance(funder.address))} ETH`);
-console.log("1. Gas, tokens and approvals");
-for (const p of players.slice(1))
-  if ((await provider.getBalance(p.address)) < parseEther("0.0002")) await tx(`fund ${p.address.slice(0, 8)}`, funder.sendTransaction({ to: p.address, value: parseEther("0.0004") }));
-for (const [i, p] of players.entries()) {
-  if ((await token(p).balanceOf(p.address)) < stake) await tx(`P${i + 1} mint USDT`, call(token(p), "mint", p.address, parseUnits("100", 6)));
-  const cur = await token(p).allowance(p.address, G.address);
-  if (cur >= stake) continue;
-  if (cur > 0n) await tx(`P${i + 1} reset approval`, call(token(p), "approve", G.address, 0n)); // USDT-style token
-  await tx(`P${i + 1} approve`, call(token(p), "approve", G.address, stake));
-}
+let id = RESUME;
+if (id === null) {
+  console.log("1. Gas, tokens and approvals");
+  for (const p of players.slice(1))
+    if ((await provider.getBalance(p.address)) < parseEther("0.0002")) await tx(`fund ${p.address.slice(0, 8)}`, funder.sendTransaction({ to: p.address, value: parseEther("0.0004") }));
+  for (const [i, p] of players.entries()) {
+    if ((await token(p).balanceOf(p.address)) < stake) await tx(`P${i + 1} mint USDT`, call(token(p), "mint", p.address, parseUnits("100", 6)));
+    const cur = await token(p).allowance(p.address, G.address);
+    if (cur >= stake) continue;
+    if (cur > 0n) await tx(`P${i + 1} reset approval`, call(token(p), "approve", G.address, 0n)); // USDT-style token
+    await tx(`P${i + 1} approve`, call(token(p), "approve", G.address, stake));
+  }
 
-console.log("2. Create a room for", N, "and join");
-const created = await tx("createRoom", call(game(funder), "createRoom", stake, N));
-const id = created.logs.map((l) => { try { return game(funder).interface.parseLog(l); } catch { return null; } }).find((e) => e?.name === "RoomCreated").args.roomId;
-for (const [i, p] of players.entries()) await tx(`P${i + 1} join`, call(game(p), "joinRoom", id));
+  console.log("2. Create a room for", N, "and join");
+  const created = await tx("createRoom", call(game(funder), "createRoom", stake, N));
+  id = created.logs.map((l) => { try { return game(funder).interface.parseLog(l); } catch { return null; } }).find((e) => e?.name === "RoomCreated").args.roomId;
+  for (const [i, p] of players.entries()) await tx(`P${i + 1} join`, call(game(p), "joinRoom", id));
+} else console.log(`Resuming room ${id}`);
 let room = await game(funder).getRoom(id);
 console.log(`  dealt: ${room.numImposters} imposter(s), up to ${room.maxVoteRounds} vote rounds`);
 
@@ -94,7 +99,7 @@ const crew = cards.map((_, i) => i).filter((i) => !imps.includes(i));
 console.log(`  imposters at seats ${imps.join(", ")}; the crew's word index is ${cards[crew[0]]}`);
 if (imps.length !== Number(room.numImposters) || new Set(crew.map((i) => cards[i])).size !== 1) throw new Error("bad deal");
 
-let voteNo = 0;
+let voteNo = Number(room.voteRound);
 for (let guard = 0; guard < 20; guard++) {
   room = await game(funder).getRoom(id);
   const phase = PHASE[Number(room.phase)];
