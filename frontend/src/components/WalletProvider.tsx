@@ -7,7 +7,18 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [address, setAddress] = useState<string>();
   const [chainId, setChainId] = useState<number>();
   const [connecting, setConnecting] = useState(false);
-  const eth = typeof window !== "undefined" ? window.ethereum : undefined;
+  // Wallet extensions (especially when locked) can inject window.ethereum after the first render,
+  // so look again when they announce themselves instead of telling the user to install one.
+  const [eth, setEth] = useState(() => (typeof window !== "undefined" ? window.ethereum : undefined));
+  useEffect(() => {
+    if (eth) return;
+    const found = () => { if (window.ethereum) setEth(window.ethereum); };
+    window.addEventListener("ethereum#initialized", found, { once: true });
+    window.addEventListener("eip6963:announceProvider", found);
+    window.dispatchEvent(new Event("eip6963:requestProvider"));
+    const t = setTimeout(found, 1500);
+    return () => { window.removeEventListener("ethereum#initialized", found); window.removeEventListener("eip6963:announceProvider", found); clearTimeout(t); };
+  }, [eth]);
 
   useEffect(() => {
     if (!eth?.on) return;
