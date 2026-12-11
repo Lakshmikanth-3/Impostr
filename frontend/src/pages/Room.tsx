@@ -149,20 +149,20 @@ export function Room() {
                 }}>
                   <label htmlFor="clue">Your clue</label><input id="clue" value={clue} maxLength={MAX_CLUE_BYTES} onChange={(e) => setClue(e.target.value)} placeholder="One word" />
                   <button className="btn" disabled={act.busy || !!clueBlock(clue, secret)}>Submit clue</button>
-                  {clue.trim() !== "" && clueBlock(clue, secret) && <b role="alert" style={{ color: "#C4262C", flexBasis: "100%" }}>{clueBlock(clue, secret)}</b>}
+                  {clueBlock(clue, secret) && (clue.trim() ? <b role="alert" style={{ color: "#C4262C", flexBasis: "100%" }}>{clueBlock(clue, secret)}</b> : <span className="small" style={{ flexBasis: "100%" }}>{clueBlock(clue, secret)}</span>)}
                 </form>
                 )
               )}
               {room.phase === "Clues" && now >= room.clueDeadline && <button className="btn ghost" disabled={act.busy} onClick={() => act.run("Skip missing clues", async (st) => skipClue(await sign(), id, st))}>Time's up: skip missing clues</button>}
               {room.phase === "Voting" && me >= 0 && !room.hasVoted[me] && now < room.voteDeadline && (
                 <div className="stack" style={{ gap: 10 }}>
-                  <b>Who is the imposter?</b>
+                  <b>{myCard === IMPOSTER_CARD ? "Who do you want voted out? Blame a crew member." : "Who is the imposter?"}</b>
                   <div className="row">{profiles.map((p, i) => i !== me && <button key={i} className={"btn " + (pick === i ? "" : "ghost")} onClick={() => { setPick(i); setConfirm(true); }}>{p.name}</button>)}</div>
                   {confirm && pick !== undefined && (
                     <div className="panel flat row" style={{ padding: 14 }}>
                       <span className="avatar" style={{ width: 56, height: 56 }}><Avatar kind={profiles[pick].kind} size="100%" /></span>
                       <span style={{ flex: "1 1 200px" }}>You picked <b>{profiles[pick].name}</b>. Seal this vote? You can't change it after. It's encrypted in your browser, so nobody will ever see who you chose.</span>
-                      <button className="btn" disabled={act.busy} onClick={() => act.run("Seal vote", async (st) => vote(await sign(), id, pick, st)).then(() => setConfirm(false))}>Seal your vote</button>
+                      <button className="btn" disabled={act.busy} onClick={() => act.run("Seal vote", async (st) => vote(await sign(), id, pick, st)).then(() => setConfirm(false))}>{act.busy ? "Sealing…" : "Seal your vote"}</button>
                       <button className="btn ghost" onClick={() => setConfirm(false)}>Change pick</button>
                     </div>
                   )}

@@ -175,7 +175,7 @@ export function PartyRoom() {
                 }}>
                   <label htmlFor="pclue">Your clue</label><input id="pclue" value={clue} maxLength={MAX_CLUE_BYTES} onChange={(e) => setClue(e.target.value)} placeholder="One word" />
                   <button className="btn" disabled={act.busy || !!clueBlock(clue, secret)}>Submit clue</button>
-                  {clue.trim() !== "" && clueBlock(clue, secret) && <b role="alert" style={{ color: "#C4262C", flexBasis: "100%" }}>{clueBlock(clue, secret)}</b>}
+                  {clueBlock(clue, secret) && (clue.trim() ? <b role="alert" style={{ color: "#C4262C", flexBasis: "100%" }}>{clueBlock(clue, secret)}</b> : <span className="small" style={{ flexBasis: "100%" }}>{clueBlock(clue, secret)}</span>)}
                 </form>
                 )
                 )}
