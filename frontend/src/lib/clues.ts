@@ -4,7 +4,7 @@ export function clueError(clue: string, secret?: string) {
   if (!c) return "";
   if (/\s/.test(c)) return "One word only, no spaces.";
   if (!/^[A-Za-z][A-Za-z'-]*$/.test(c)) return "Letters only.";
-  if (secret && c.toUpperCase().includes(secret.toUpperCase())) return "You can't say the secret word!";
+  if (secret && givesAwayWord(c, secret)) return "You can't say the secret word (or a word built from it)!";
   return "";
 }
 
@@ -20,4 +20,16 @@ export function clueBlock(clue: string, secret?: string) {
   if (!c) return "Type a one-word clue.";
   if (new TextEncoder().encode(c).length > MAX_CLUE_BYTES) return "That clue is too long.";
   return clueError(c, secret);
+}
+
+/**
+ * True when a clue is the secret word or a close form of it: it contains the word, the word contains it
+ * (4+ letters), or both share the word's first 5 letters (VOLCANO / VOLCANIC, DRAGON / DRAGONS).
+ */
+export function givesAwayWord(clue: string, secret: string) {
+  const c = clue.toUpperCase().replace(/[^A-Z]/g, ""), w = secret.toUpperCase();
+  if (!c) return false;
+  if (c.includes(w) || (c.length >= 4 && w.includes(c))) return true;
+  const stem = w.slice(0, Math.min(5, w.length - 1));
+  return stem.length >= 4 && c.startsWith(stem);
 }

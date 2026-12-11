@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_CLUE_BYTES, clueBlock, clueError } from "../clues";
+import { MAX_CLUE_BYTES, clueBlock, clueError, givesAwayWord } from "../clues";
 
 describe("clueError", () => {
   it("accepts one plain word", () => {
@@ -24,4 +24,17 @@ describe("clueBlock (the guard every submit path uses)", () => {
   it("blocks the secret word, so pressing Enter can't send it", () => expect(clueBlock("Vampires", "VAMPIRE")).toMatch(/secret/i));
   it("blocks clues over the contract's byte limit", () => expect(clueBlock("a".repeat(MAX_CLUE_BYTES + 1))).toMatch(/too long/i));
   it("lets a valid clue through", () => expect(clueBlock("fangs", "VAMPIRE")).toBe(""));
+});
+
+describe("givesAwayWord", () => {
+  it("catches words built from the secret word", () => {
+    expect(givesAwayWord("VOLCANIC", "VOLCANO")).toBe(true);
+    expect(givesAwayWord("dragons", "DRAGON")).toBe(true);
+    expect(givesAwayWord("pizz", "PIZZA")).toBe(true);
+  });
+  it("allows unrelated clues", () => {
+    expect(givesAwayWord("lava", "VOLCANO")).toBe(false);
+    expect(givesAwayWord("vole", "VOLCANO")).toBe(false);
+    expect(givesAwayWord("ice", "PENGUIN")).toBe(false);
+  });
 });
