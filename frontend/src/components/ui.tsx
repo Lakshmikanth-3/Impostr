@@ -20,7 +20,7 @@ export function ErrorBox({ error, onRetry }: { error?: string; onRetry?: () => v
   if (!error) return null;
   return (
     <div className="err stack" role="alert" style={{ gap: 8 }}>
-      <b>Something went wrong.</b>
+      <b>{error.startsWith("You rejected") ? "Cancelled." : "Something went wrong."}</b>
       <span>{error}</span>
       {onRetry && <div><button className="btn" onClick={onRetry}>Try again</button></div>}
     </div>
