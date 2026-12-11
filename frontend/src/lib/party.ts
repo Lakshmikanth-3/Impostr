@@ -5,7 +5,7 @@ import PartyAbi from "./abi/ImposterParty.json";
 import TokenAbi from "./abi/TestUSD.json";
 import { MAIN_ADDR, PARTY_ADDR, PARTY_DEPLOY_BLOCK } from "./config";
 import { readProvider } from "./wallet";
-import { call, getZama, retryDecrypt, send, type TxStep } from "./game";
+import { call, getZama, inBatches, retryDecrypt, send, withRetry, type TxStep } from "./game";
 
 export const PARTY_SYM = "USDT";
 export const PARTY_CSYM = "cUSDT";
@@ -99,10 +99,9 @@ const LOG_PAGE = 45_000;
 export async function partyLogs(filter: DeferredTopicFilter) {
   const g = partyRead();
   const latest = await readProvider.getBlockNumber();
-  const pages = [];
-  for (let from = PARTY_DEPLOY_BLOCK || Math.max(0, latest - LOG_PAGE); from <= latest; from += LOG_PAGE)
-    pages.push(g.queryFilter(filter, from, Math.min(from + LOG_PAGE - 1, latest)));
-  return (await Promise.all(pages)).flat();
+  const ranges: [number, number][] = [];
+  for (let from = PARTY_DEPLOY_BLOCK || Math.max(0, latest - LOG_PAGE); from <= latest; from += LOG_PAGE) ranges.push([from, Math.min(from + LOG_PAGE - 1, latest)]);
+  return (await inBatches(ranges, ([f, t]) => withRetry(() => g.queryFilter(filter, f, t)))).flat();
 }
 
 export async function openParties(limit = 12): Promise<PRoom[]> {

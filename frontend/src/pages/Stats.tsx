@@ -5,7 +5,7 @@ import { Avatar } from "../components/Avatar";
 import { ErrorBox, ModeSwitch, TxStatus, type TxState } from "../components/ui";
 import { NeedWallet } from "./Play";
 import { useWallet } from "../lib/wallet";
-import { decryptMyCtusd, faucet, friendlyError, getRoom, settledRounds, tokenBalance } from "../lib/game";
+import { decryptMyCtusd, faucet, inBatches, withRetry, friendlyError, getRoom, settledRounds, tokenBalance } from "../lib/game";
 import { ADDR, CSYM, ETHERSCAN, SYM, isDeployed } from "../lib/config";
 import { fmt, short } from "../lib/format";
 
@@ -14,7 +14,7 @@ type Stat = { address: string; games: number; crew: number; imp: number; wins: n
 /** Built only from real Settled events on Sepolia. Never uses private balances. */
 async function buildStats(): Promise<Stat[]> {
   const rounds = await settledRounds();
-  const rooms = await Promise.all(rounds.map((r) => getRoom(r.roomId)));
+  const rooms = await inBatches(rounds, (r) => withRetry(() => getRoom(r.roomId)));
   const m = new Map<string, Stat>();
   rounds.forEach((r, k) => rooms[k].players.forEach((a, seat) => {
     const key = a.toLowerCase();

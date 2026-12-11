@@ -136,11 +136,24 @@ const LOG_PAGE = 45_000;
 export async function queryAll(filter: DeferredTopicFilter) {
   const g = gameRead();
   const latest = await readProvider.getBlockNumber();
-  const pages = [];
-  for (let from = DEPLOY_BLOCK || Math.max(0, latest - LOG_PAGE); from <= latest; from += LOG_PAGE) {
-    pages.push(g.queryFilter(filter, from, Math.min(from + LOG_PAGE - 1, latest)));
+  const ranges: [number, number][] = [];
+  for (let from = DEPLOY_BLOCK || Math.max(0, latest - LOG_PAGE); from <= latest; from += LOG_PAGE) ranges.push([from, Math.min(from + LOG_PAGE - 1, latest)]);
+  return (await inBatches(ranges, ([f, t]) => withRetry(() => g.queryFilter(filter, f, t)))).flat();
+}
+
+/** Retries a public-RPC read a few times: free endpoints rate-limit bursts with vague errors ("could not coalesce"). */
+export async function withRetry<T>(fn: () => Promise<T>, tries = 4): Promise<T> {
+  for (let i = 1; ; i++) {
+    try { return await fn(); }
+    catch (e) { if (i >= tries) throw e; await new Promise((r) => setTimeout(r, 400 * 2 ** i)); }
   }
-  return (await Promise.all(pages)).flat();
+}
+
+/** Maps items to promises a few at a time, so a page never fires dozens of RPC calls at once. */
+export async function inBatches<T, U>(items: T[], fn: (x: T) => Promise<U>, size = 4): Promise<U[]> {
+  const out: U[] = [];
+  for (let i = 0; i < items.length; i += size) out.push(...(await Promise.all(items.slice(i, i + size).map(fn))));
+  return out;
 }
 
 /** Rooms the given address joined, newest first, from public PlayerJoined events. */
