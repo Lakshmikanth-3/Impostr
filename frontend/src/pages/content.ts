@@ -29,6 +29,7 @@ export const FAQ: { q: string; a: string }[] = [
   { q: "What if not enough players join?", a: "In the party game the host can start once 4 players are in. If fewer than 4 join within 30 minutes, anyone can cancel the room and everyone gets their stake back." },
   { q: "How do I know the result wasn't faked?", a: "The final values come with a decryption proof from Zama's key management network. The contract checks that proof before it pays anyone. The app shows no result until that check passes." },
   { q: "Do the characters matter?", a: "No. Characters and names are just for looks. They never change your chances." },
+  { q: "Why does Etherscan show my moves as \"Redeem Delegations\"?", a: "Your MetaMask account is a smart account (EIP-7702). It sends each game action through MetaMask's DelegationManager contract, which then calls the game. The game call is inside that transaction, and the game contract's events show the move as usual." },
   { q: "Is this run by Zama?", a: "No. This project is not audited, endorsed or operated by Zama. Use at your own risk." },
   { q: "Has it been audited?", a: "No. It is a hackathon project on a testnet. Do not use it with real funds." },
 ];
