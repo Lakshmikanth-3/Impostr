@@ -5,6 +5,7 @@ import { useWallet } from "../lib/wallet";
 import { friendlyError } from "../lib/game";
 import { MAIN_ADDR } from "../lib/config";
 import { PARTY_SYM, createParty, getPartyRoom, myParties, openParties, pJoin, partyAllowance, partyQuickMatch, type PRoom } from "../lib/party";
+import { startBotGame } from "../lib/bots";
 import { PartyRules } from "./PartyRoom";
 import { fmt, toUnits } from "../lib/format";
 import { Contract } from "ethers";
@@ -27,7 +28,7 @@ function PartyRow({ r }: { r: PRoom }) {
 export function PartyPlay() {
   const w = useWallet();
   const nav = useNavigate();
-  const [size, setSize] = useState(6);
+  const [size, setSize] = useState(4);
   const [stake, setStake] = useState("5");
   const [tx, setTx] = useState<TxState>(null);
   const [err, setErr] = useState<string>();
@@ -57,6 +58,15 @@ export function PartyPlay() {
     try { const amt = toUnits(stake); await check(amt); nav(`/party/${await partyQuickMatch(await w.getSigner(), amt, size, step)}`); }
     catch (e) { setErr(friendlyError(e)); setTx(null); }
   };
+  const withBots = async () => {
+    setErr(undefined);
+    setTx({ s: "prep", label: "Getting the bots ready" });
+    try {
+      const amt = toUnits(stake);
+      await check(amt);
+      nav(`/party/${await startBotGame(await w.getSigner(), amt, size, step)}`);
+    } catch (e) { setErr(friendlyError(e)); setTx(null); }
+  };
   const create = async () => {
     setErr(undefined);
     try {
@@ -80,9 +90,11 @@ export function PartyPlay() {
         <b>Stake</b>
         <div className="row">{STAKES.map((p) => <button key={p} className={"btn " + (stake === p ? "" : "ghost")} onClick={() => setStake(p)}>{p} {PARTY_SYM}</button>)}</div>
         <div className="row">
-          <button className="btn" onClick={quick} disabled={busy}>Find me a game</button>
+          <button className="btn" onClick={withBots} disabled={busy}>▶ Play now with bots</button>
+          <button className="btn ghost" onClick={quick} disabled={busy}>Find me a game</button>
           <button className="btn ghost" onClick={create} disabled={busy}>Create a room for friends</button>
         </div>
+        <span className="small"><b>On your own?</b> "Play now with bots" fills the other {size - 1} seats with bots, so you never wait for players. It's a real game on Sepolia with real encryption. The first time, you send the bots a little test ETH for gas; later games reuse it.</span>
         <span className="small">"Find me a game" seats you in the fullest open room with this size and stake, or opens one. A host can start early once 4 players are in.</span>
         <TxStatus tx={tx} />
         <ErrorBox error={err} />
