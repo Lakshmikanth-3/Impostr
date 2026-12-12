@@ -20,8 +20,8 @@ function WalletButton() {
     <div style={{ position: "relative" }} className="row">
       {w.onSepolia ? <span className="chip netchip" style={{ background: "var(--mint)" }}>● SEPOLIA TESTNET</span>
         : <button className="btn warn" onClick={() => w.switchToSepolia()}>Switch to Sepolia</button>}
-      <button className="chip" style={{ cursor: "pointer", font: "inherit", fontWeight: 700, padding: "3px 14px 3px 4px" }} aria-expanded={open} onClick={() => setOpen(!open)}>
-        {prof && <span style={{ width: 32, height: 32, display: "block" }}><Avatar kind={prof.kind} size="100%" /></span>}
+      <button className="chip" style={{ cursor: "pointer", font: "inherit", fontWeight: 700, padding: prof ? "4px 14px 4px 4px" : "4px 14px" }} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {prof && <span className="me-pic"><Avatar kind={prof.kind} size="100%" /></span>}
         {prof?.name ?? ""} · {short(w.address)} ▾
       </button>
       {open && (
