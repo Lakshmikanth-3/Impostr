@@ -1,6 +1,6 @@
 // The party game (4-10 players): same flow as the 4-player game, plus clue rounds, eliminations and
 // role reveals. It always runs on the main token and vault (Zama's official USDT / cUSDT).
-import { Contract, type DeferredTopicFilter, type JsonRpcSigner } from "ethers";
+import { Contract, type DeferredTopicFilter, type Signer } from "ethers";
 import PartyAbi from "./abi/ImposterParty.json";
 import TokenAbi from "./abi/TestUSD.json";
 import { MAIN_ADDR, PARTY_ADDR, PARTY_DEPLOY_BLOCK } from "./config";
@@ -26,7 +26,7 @@ export const impostersFor = (n: number) => (n >= 8 ? 2 : 1);
 export const voteRoundsFor = (n: number) => Math.floor((n - 1) / 2);
 
 export const partyRead = () => new Contract(PARTY_ADDR, PartyAbi, readProvider);
-const partyW = (s: JsonRpcSigner) => new Contract(PARTY_ADDR, PartyAbi, s);
+const partyW = (s: Signer) => new Contract(PARTY_ADDR, PartyAbi, s);
 const tokenRead = () => new Contract(MAIN_ADDR.token, TokenAbi, readProvider);
 
 export async function getPartyRoom(id: bigint): Promise<PRoom> {
@@ -44,7 +44,7 @@ export async function getPartyRoom(id: bigint): Promise<PRoom> {
   };
 }
 
-export async function partyAllowance(s: JsonRpcSigner, amount: bigint, step?: TxStep) {
+export async function partyAllowance(s: Signer, amount: bigint, step?: TxStep) {
   const cur: bigint = await tokenRead().allowance(await s.getAddress(), PARTY_ADDR);
   if (cur >= amount) return;
   const t = new Contract(MAIN_ADDR.token, TokenAbi, s);
@@ -53,7 +53,7 @@ export async function partyAllowance(s: JsonRpcSigner, amount: bigint, step?: Tx
   await send(call(t, "approve", PARTY_ADDR, amount), step);
 }
 
-export async function createParty(s: JsonRpcSigner, stake: bigint, size: number, step?: TxStep): Promise<bigint> {
+export async function createParty(s: Signer, stake: bigint, size: number, step?: TxStep): Promise<bigint> {
   const r = await send(call(partyW(s), "createRoom", stake, size), step);
   const g = partyW(s);
   for (const log of r.logs) {
@@ -62,14 +62,14 @@ export async function createParty(s: JsonRpcSigner, stake: bigint, size: number,
   throw new Error("Room created but its id was not found in the receipt.");
 }
 
-export const pJoin = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(call(partyW(s), "joinRoom", id), step);
-export const pStart = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(call(partyW(s), "startGame", id), step);
-export const pCancel = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(call(partyW(s), "cancelRoom", id), step);
-export const pClue = (s: JsonRpcSigner, id: bigint, clue: string, step?: TxStep) => send(call(partyW(s), "submitClue", id, clue), step);
-export const pSkip = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(call(partyW(s), "skipClue", id), step);
-export const pRequestTally = (s: JsonRpcSigner, id: bigint, step?: TxStep) => send(call(partyW(s), "requestTally", id), step);
+export const pJoin = (s: Signer, id: bigint, step?: TxStep) => send(call(partyW(s), "joinRoom", id), step);
+export const pStart = (s: Signer, id: bigint, step?: TxStep) => send(call(partyW(s), "startGame", id), step);
+export const pCancel = (s: Signer, id: bigint, step?: TxStep) => send(call(partyW(s), "cancelRoom", id), step);
+export const pClue = (s: Signer, id: bigint, clue: string, step?: TxStep) => send(call(partyW(s), "submitClue", id, clue), step);
+export const pSkip = (s: Signer, id: bigint, step?: TxStep) => send(call(partyW(s), "skipClue", id), step);
+export const pRequestTally = (s: Signer, id: bigint, step?: TxStep) => send(call(partyW(s), "requestTally", id), step);
 
-export async function pDecryptMyCard(s: JsonRpcSigner, id: bigint): Promise<number> {
+export async function pDecryptMyCard(s: Signer, id: bigint): Promise<number> {
   const addr = await s.getAddress();
   const handle: string = await partyW(s).getMyCard(id);
   const sdk = await getZama(addr);
@@ -77,23 +77,27 @@ export async function pDecryptMyCard(s: JsonRpcSigner, id: bigint): Promise<numb
   return Number(out[handle as `0x${string}`]);
 }
 
+/** Gets vote encryption ready during the clue rounds. */
+export const pWarmVote = async (addr: string) => (await import("./zama")).warmEncryption(addr, PARTY_ADDR);
+
 /** Encrypts the chosen seat in the browser; the choice itself never leaves this device. */
-export async function pVote(s: JsonRpcSigner, id: bigint, seat: number, step?: TxStep) {
+export async function pVote(s: Signer, id: bigint, seat: number, step?: TxStep, encryptor?: string) {
   const addr = await s.getAddress();
-  const enc = await (await getZama(addr)).encrypt({ values: [{ type: "euint8", value: BigInt(seat) }], contractAddress: PARTY_ADDR, userAddress: addr as `0x${string}` });
+  // `encryptor` lets practice bots share one SDK (and its WASM worker); the ciphertext is still bound to `addr`.
+  const enc = await (await getZama(encryptor ?? addr)).encrypt({ values: [{ type: "euint8", value: BigInt(seat) }], contractAddress: PARTY_ADDR, userAddress: addr as `0x${string}` });
   return send(call(partyW(s), "vote", id, enc.encryptedValues[0], enc.inputProof), step);
 }
 
 /** Each reveal step: fetch the public decryption with its KMS proof, and let the contract verify it. */
-async function verified(s: JsonRpcSigner, id: bigint, handlesFn: string, finalizeFn: string, step?: TxStep) {
+async function verified(s: Signer, id: bigint, handlesFn: string, finalizeFn: string, step?: TxStep) {
   const addr = await s.getAddress();
   const handles: string[] = [...(await partyRead().getFunction(handlesFn)(id))];
   const res = await retryDecrypt(async () => (await getZama(addr)).decryption.decryptPublicValues(handles as `0x${string}`[]));
   return send(call(partyW(s), finalizeFn, id, res.abiEncodedClearValues, res.decryptionProof), step);
 }
-export const pFinalizeTally = (s: JsonRpcSigner, id: bigint, step?: TxStep) => verified(s, id, "tallyHandles", "finalizeTally", step);
-export const pFinalizeRole = (s: JsonRpcSigner, id: bigint, step?: TxStep) => verified(s, id, "roleHandle", "finalizeRole", step);
-export const pFinalizeGame = (s: JsonRpcSigner, id: bigint, step?: TxStep) => verified(s, id, "finalHandles", "finalizeGame", step);
+export const pFinalizeTally = (s: Signer, id: bigint, step?: TxStep) => verified(s, id, "tallyHandles", "finalizeTally", step);
+export const pFinalizeRole = (s: Signer, id: bigint, step?: TxStep) => verified(s, id, "roleHandle", "finalizeRole", step);
+export const pFinalizeGame = (s: Signer, id: bigint, step?: TxStep) => verified(s, id, "finalHandles", "finalizeGame", step);
 
 const LOG_PAGE = 45_000;
 export async function partyLogs(filter: DeferredTopicFilter) {
@@ -118,7 +122,7 @@ export async function myParties(addr: string): Promise<bigint[]> {
 }
 
 /** Seats the player in the fullest open room with this stake and size, or opens one. */
-export async function partyQuickMatch(s: JsonRpcSigner, stake: bigint, size: number, step?: (label: string) => TxStep): Promise<bigint> {
+export async function partyQuickMatch(s: Signer, stake: bigint, size: number, step?: (label: string) => TxStep): Promise<bigint> {
   const me = (await s.getAddress()).toLowerCase();
   const soon = Date.now() / 1000 + 120;
   const fit = (await openParties(30))
