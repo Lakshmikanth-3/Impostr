@@ -14,7 +14,7 @@ import {
 } from "../lib/party";
 import { fallbackProfile, type Profile } from "../lib/profiles";
 import { IMPOSTER_CARD, wordAt } from "../lib/words";
-import { fmt, short, ZERO } from "../lib/format";
+import { fmt, roomId, short, ZERO } from "../lib/format";
 import { ETHERSCAN } from "../lib/config";
 
 const PHASE_LABEL: Record<string, string> = {
@@ -46,7 +46,7 @@ function ShareLink({ id }: { id: string }) {
 
 export function PartyRoom() {
   const { id: idStr } = useParams();
-  const id = useMemo(() => BigInt(idStr ?? "0"), [idStr]);
+  const id = useMemo(() => roomId(idStr), [idStr]);
   const w = useWallet();
   const now = useNow();
   const [room, setRoom] = useState<PRoom>();
@@ -280,7 +280,7 @@ export function PartyRoom() {
               const won = isImp(i) !== room.crewWon;
               return <div key={i} className="row" style={{ justifyContent: "space-between", borderBottom: "2px dashed var(--ink)", padding: "4px 0" }}>
                 <span><span className="avatar" style={{ width: 30, height: 30, display: "inline-block", verticalAlign: "middle" }}><Avatar kind={p.kind} size="100%" /></span> {p.name}{i === me ? " (you)" : ""}{isImp(i) ? " · imposter" : ""}{out(i) ? " · voted out" : ""}</span>
-                <b>{fmt(room.stake)}{won && settled?.perWinner ? ` + ${fmt(settled.perWinner, 6)}` : ""} {PARTY_CSYM}</b>
+                <b>{fmt(room.stake)}{won && settled?.perWinner ? ` + ${fmt(settled.perWinner, 6)}` : won && !settled ? " + …" : ""} {PARTY_CSYM}</b>
               </div>;
             })}
           </div>

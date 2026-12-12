@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmt, short, toUnits } from "../format";
+import { fmt, roomId, short, toUnits } from "../format";
 
 describe("format", () => {
   it("converts between display amounts and 6-decimal units", () => {
@@ -11,5 +11,9 @@ describe("format", () => {
   it("shortens addresses", () => {
     expect(short("0xcbB22BB20237f8Cad2839F3Fc0C3076Db33541DA")).toBe("0xcbB2…41DA");
     expect(short()).toBe("");
+  });
+  it("reads room ids from links without throwing on bad ones", () => {
+    expect(roomId("12")).toBe(12n);
+    for (const bad of [undefined, "", "abc", "1.5", "-1", "0x1f", "9".repeat(80)]) expect(roomId(bad)).toBe(0n);
   });
 });

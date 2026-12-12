@@ -11,7 +11,7 @@ import { useWallet } from "../lib/wallet";
 import { cancelRoom, decryptMyCard, ensureAllowance, finalizeReveal, friendlyError, gameRead, getRoom, joinRoom, queryAll, requestReveal, seatOf, skipClue, submitClue, vote, type Room as R } from "../lib/game";
 import { fallbackProfile, type Profile } from "../lib/profiles";
 import { IMPOSTER_CARD, wordAt } from "../lib/words";
-import { fmt, ZERO } from "../lib/format";
+import { fmt, roomId, ZERO } from "../lib/format";
 
 function ShareRoom({ id }: { id: string }) {
   const [copied, setCopied] = useState(false);
@@ -78,7 +78,7 @@ export function SecretCard({ roomId, decrypt = decryptMyCard, onOpen }: { roomId
 
 export function Room() {
   const { id: idStr } = useParams();
-  const id = BigInt(idStr ?? "0");
+  const id = roomId(idStr);
   const w = useWallet();
   const now = useNow();
   const [room, setRoom] = useState<R>();
