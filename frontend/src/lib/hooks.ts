@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { botAddresses, botsInRoom, runBots } from "./bots";
 import type { TxState } from "../components/ui";
 import { friendlyError, type TxStep } from "./game";
 import { getProfiles, type Profile } from "./profiles";
@@ -21,7 +22,7 @@ export function useAction(reload: () => void) {
     try { await fn((s, h) => setTx({ s, hash: h, label })); reload(); return true; }
     catch (e) { setErr(friendlyError(e)); setTx(null); return false; }
   };
-  return { tx, err, run, clearErr: () => setErr(undefined), busy: !!tx && tx.s !== "done" };
+  return { tx, err, run, clearErr: () => { setErr(undefined); setTx((t) => (t?.s === "done" ? null : t)); }, busy: !!tx && tx.s !== "done" };
 }
 
 /** Profiles for a list of addresses; refetches when the local player saves a new one. */
@@ -40,4 +41,26 @@ export function useProfiles(addresses: string[]) {
     return () => { live = false; };
   }, [key, tick]);
   return map;
+}
+
+/**
+ * Plays this browser's practice bots while the room page is open. `status` says what they are doing and
+ * `seats` holds their addresses; both are empty in a normal room. Only one tab runs the bots at a time.
+ */
+export function usePracticeBots(id: bigint, reload: () => void) {
+  const [status, setStatus] = useState("");
+  const [seats, setSeats] = useState<string[]>([]);
+  const latest = useRef(reload);
+  useEffect(() => { latest.current = reload; }, [reload]);
+  useEffect(() => {
+    if (!botsInRoom(id)) return;
+    const stop = new AbortController();
+    const say = (s: string) => { if (!stop.signal.aborted) setStatus(s); };
+    const play = () => runBots(id, stop.signal, say, () => latest.current());
+    botAddresses(id).then((a) => { if (!stop.signal.aborted) setSeats(a); }).catch(() => {});
+    const run = navigator.locks ? navigator.locks.request("impostr-practice-bots", { signal: stop.signal }, play) : play();
+    run.catch((e) => { if (!stop.signal.aborted) say(friendlyError(e)); });
+    return () => stop.abort();
+  }, [id]);
+  return { status, seats, active: botsInRoom(id) > 0 };
 }
