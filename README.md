@@ -1,6 +1,6 @@
 # Imposter Yield
 
-[![CI](https://github.com/Lakshmikanth-3/Impostr/actions/workflows/ci.yml/badge.svg)](https://github.com/Lakshmikanth-3/Impostr/actions/workflows/ci.yml) ![contract tests](https://img.shields.io/badge/contract%20tests-49%20passing-brightgreen) ![frontend tests](https://img.shields.io/badge/frontend%20tests-40%20passing-brightgreen) ![network](https://img.shields.io/badge/network-Sepolia-blue) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
+[![CI](https://github.com/Lakshmikanth-3/Impostr/actions/workflows/ci.yml/badge.svg)](https://github.com/Lakshmikanth-3/Impostr/actions/workflows/ci.yml) ![contract tests](https://img.shields.io/badge/contract%20tests-49%20passing-brightgreen) ![frontend tests](https://img.shields.io/badge/frontend%20tests-41%20passing-brightgreen) ![network](https://img.shields.io/badge/network-Sepolia-blue) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
 Find the imposter. Risk nothing. Win the yield.
 
@@ -81,7 +81,7 @@ If Aave does not have enough cash to pay back the stakes at the reveal, the reve
 
 Open [Play](https://impostr-yield.vercel.app/play), connect a Sepolia wallet with about 0.002 test ETH, get test USDT from the Wallet page, and press **Play now with bots**. Bots take every other seat in a real party game on Sepolia: each one decrypts its own card, gives clues about its word, casts an encrypted vote, and runs the KMS-proof steps, so you only sign your own moves.
 
-The bots are throwaway testnet wallets created and kept in your browser (`localStorage`). The first game asks you to send them a little test ETH for gas; later games reuse it. Your page holds their keys, so bot rooms are practice, not a game between strangers. How bots decide: [`botBrain.ts`](frontend/src/lib/botBrain.ts). How they play: [`bots.ts`](frontend/src/lib/bots.ts).
+The bots are throwaway testnet wallets created and kept in your browser (`localStorage`). The first game asks you to send them a little test ETH for gas; later games reuse it, with a small top-up every few games. Your page holds their keys, so bot rooms are practice, not a game between strangers. How bots decide: [`botBrain.ts`](frontend/src/lib/botBrain.ts). How they play: [`bots.ts`](frontend/src/lib/bots.ts).
 
 ### Test a full round from the command line
 
@@ -151,7 +151,7 @@ End-to-end round on real Sepolia: `cd frontend && npm run e2e` (spends test gas 
 | Contract tests | `npm test` | 49 tests in FHEVM mock mode: every phase, ties, eliminations, both win conditions, 4/7/8/10-player deals, card privacy, packed-tally edge cases, tampered KMS proofs, Aave cash shortage, vault solvency over 20 days of games |
 | Gas report | `npx hardhat test test/PartyGas.ts` | Per-step gas for a 10-player party game (19.8M total, down from 40.5M) |
 | Solidity lint | `npm run lint:sol` | solhint recommended rules, custom errors only |
-| Frontend unit tests | `cd frontend && npm test` | 40 vitest tests; bot clues and votes, rules, word list and error names are checked against the Solidity source so the UI can't drift from the contract |
+| Frontend unit tests | `cd frontend && npm test` | 41 vitest tests; bot clues and votes, rules, word list and error names are checked against the Solidity source so the UI can't drift from the contract |
 | Frontend lint + types | `cd frontend && npm run lint && npm run build` | oxlint (0 warnings) and strict TypeScript |
 | Sepolia end-to-end | `cd frontend && npm run e2e:party` | Real encryption, relayer and KMS proofs with up to 10 wallets |
 

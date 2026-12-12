@@ -94,7 +94,7 @@ export function PartyPlay() {
           <button className="btn ghost" onClick={quick} disabled={busy}>Find me a game</button>
           <button className="btn ghost" onClick={create} disabled={busy}>Create a room for friends</button>
         </div>
-        <span className="small"><b>On your own?</b> "Play now with bots" fills the other {size - 1} seats with bots, so you never wait for players. It's a real game on Sepolia with real encryption. The first time, you send the bots a little test ETH for gas; later games reuse it.</span>
+        <span className="small"><b>On your own?</b> "Play now with bots" fills the other {size - 1} seats with bots, so you never wait for players. It's a real game on Sepolia with real encryption. The first time, you send the bots a little test ETH for gas. Later games reuse it, with a small top-up every few games.</span>
         <span className="small">"Find me a game" seats you in the fullest open room with this size and stake, or opens one. A host can start early once 4 players are in.</span>
         <TxStatus tx={tx} />
         <ErrorBox error={err} />
