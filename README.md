@@ -1,6 +1,6 @@
 # Imposter Yield
 
-[![CI](https://github.com/Lakshmikanth-3/Impostr/actions/workflows/ci.yml/badge.svg)](https://github.com/Lakshmikanth-3/Impostr/actions/workflows/ci.yml) ![contract tests](https://img.shields.io/badge/contract%20tests-45%20passing-brightgreen) ![frontend tests](https://img.shields.io/badge/frontend%20tests-22%20passing-brightgreen) ![network](https://img.shields.io/badge/network-Sepolia-blue) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
+[![CI](https://github.com/Lakshmikanth-3/Impostr/actions/workflows/ci.yml/badge.svg)](https://github.com/Lakshmikanth-3/Impostr/actions/workflows/ci.yml) ![contract tests](https://img.shields.io/badge/contract%20tests-48%20passing-brightgreen) ![frontend tests](https://img.shields.io/badge/frontend%20tests-28%20passing-brightgreen) ![network](https://img.shields.io/badge/network-Sepolia-blue) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
 Find the imposter. Risk nothing. Win the yield.
 
@@ -16,7 +16,7 @@ A 4-player onchain social deduction game on the Zama Protocol (FHEVM). The impos
 | Word index | `euint8` | Contract only | At reveal |
 | Each card | `euint8` | That seat's player | At reveal |
 | Vote totals | `euint8` | Contract only | At reveal (totals only) |
-| Individual votes | encrypted input | Nobody | Never |
+| Individual votes | encrypted input | Nobody | Never (but if only one player votes, or all votes match, the totals show it) |
 | Winnings (ctUSD balance) | ERC-7984 `euint64` | That player | Never |
 
 Payouts are sent as ERC-7984 confidential tokens (ctUSD). The game wraps the whole pot in one call and pays each player with an encrypted transfer, so the chain never shows an individual payout. One round's split can still be worked out from the public result, but each player's running ctUSD balance across rounds, and what they do with it afterwards, stays private.
@@ -51,7 +51,7 @@ The original quick 4-player game (one clue round, one vote) is still on the Play
 
 
 - `ImposterGame` – rooms, FHE dealing, encrypted voting, KMS-verified reveal, settlement
-- `MockYieldVault` – ERC-4626 vault with an **accelerated testnet rate (0.5% per minute)**
+- `MockYieldVault` – ERC-4626 vault with an **accelerated testnet rate (0.5% per minute, for up to an hour after the last deposit)**
 - `TestUSD` – 6-decimal test token with a public faucet
 - `ConfidentialTestUSD` – ERC-7984 wrapper of TestUSD (OpenZeppelin Confidential Contracts); all payouts are in ctUSD
 - `Link6` – Aave's Sepolia test LINK in 6-decimal units, each backed by exactly 1e12 wei of LINK; its faucet mints through Aave's public faucet
@@ -142,10 +142,10 @@ End-to-end round on real Sepolia: `cd frontend && npm run e2e` (spends test gas 
 
 | Check | Command | What it covers |
 | --- | --- | --- |
-| Contract tests | `npm test` | 45 tests in FHEVM mock mode: every phase, ties, eliminations, both win conditions, 4/7/8/10-player deals, card privacy, packed-tally edge cases, tampered KMS proofs, Aave cash shortage |
-| Gas report | `npx hardhat test test/PartyGas.ts` | Per-step gas for a 10-player party game (19.7M total, down from 40.5M) |
+| Contract tests | `npm test` | 48 tests in FHEVM mock mode: every phase, ties, eliminations, both win conditions, 4/7/8/10-player deals, card privacy, packed-tally edge cases, tampered KMS proofs, Aave cash shortage, vault solvency over 20 days of games |
+| Gas report | `npx hardhat test test/PartyGas.ts` | Per-step gas for a 10-player party game (19.8M total, down from 40.5M) |
 | Solidity lint | `npm run lint:sol` | solhint recommended rules, custom errors only |
-| Frontend unit tests | `cd frontend && npm test` | 22 vitest tests; rules, word list and error names are checked against the Solidity source so the UI can't drift from the contract |
+| Frontend unit tests | `cd frontend && npm test` | 28 vitest tests; rules, word list and error names are checked against the Solidity source so the UI can't drift from the contract |
 | Frontend lint + types | `cd frontend && npm run lint && npm run build` | oxlint (0 warnings) and strict TypeScript |
 | Sepolia end-to-end | `cd frontend && npm run e2e:party` | Real encryption, relayer and KMS proofs with up to 10 wallets |
 
