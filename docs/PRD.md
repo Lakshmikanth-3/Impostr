@@ -1,7 +1,8 @@
-# PRD: Imposter Yield (Zama Season 5)
+# PRD: Impostr Yield (Zama Season 5)
 
 > **Planning document, written before the build (Dec 7).** What shipped goes further in three places; see [PROJECT_REPORT.md](PROJECT_REPORT.md) and the [README](../README.md):
-> - **Payouts use Zama's official testnet cUSDT** from the Sepolia token registry, not our own ctUSD.
+> - **Stakes and payouts use Zama's official testnet cUSDT** (ERC-7984) from the Sepolia token registry, not our own ctUSD.
+> - **Tables have 4-10 players**, with clue and vote rounds and one or two imposters.
 > - **Real Aave V3 yield** is available as a second game (stakes in Aave's test LINK), next to the simulated-yield game.
 > - **Matchmaking:** "Find me a game" seats you in the fullest open room, or opens one.
 >
@@ -11,7 +12,7 @@ Dec 7, 2026 · @Lakshmikanth
 
 ## Overview
 
-Imposter Yield is a 4-player onchain social deduction game on the Zama Protocol: one secretly chosen imposter, encrypted words, encrypted votes, and a no-loss stake where the winning side takes all the yield. Target: a top-3 finish in Zama Developer Program Mainnet Season 5 (Confidential Gaming), deadline December 14, 2026, 23:59 AOE.
+Impostr Yield is a 4-player onchain social deduction game on the Zama Protocol: one secretly chosen imposter, encrypted words, encrypted votes, and a no-loss stake where the winning side takes all the yield. Target: a top-3 finish in Zama Developer Program Mainnet Season 5 (Confidential Gaming), deadline December 14, 2026, 23:59 AOE.
 
 **Tagline:** Find the imposter. Risk nothing. Win the yield.
 
@@ -379,7 +380,7 @@ Each of the 6 Season 5 criteria maps to a concrete feature and a piece of eviden
 
 ### The one-line pitch for judges
 
-In every online imposter game, the server knows who the imposter is. In Imposter Yield, nobody does: not the players, not the contract, not us.
+In every online imposter game, the server knows who the imposter is. In Impostr Yield, nobody does: not the players, not the contract, not us.
 
 ## Build plan, submission and demo
 
