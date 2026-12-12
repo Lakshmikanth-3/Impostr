@@ -31,7 +31,7 @@ const func: DeployFunction = async function (hre: HardhatRuntimeEnvironment) {
     console.log("Funded the yield reserve:", await party.yieldReserve());
   }
   const file = "frontend/src/lib/party.deployment.json";
-  const info = { game: game.address, block: game.receipt?.blockNumber ?? 0, faucet: faucet.address };
+  const info = { game: game.address, block: game.receipt?.blockNumber ?? 0, faucet: faucet.address, cusdt: CUSDT_MOCK };
   fs.writeFileSync(file, JSON.stringify(info, null, 2) + "\n");
   console.log(`Wrote ${file}. Commit it so the site uses this deployment.`);
 };

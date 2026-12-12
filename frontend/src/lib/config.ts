@@ -8,12 +8,6 @@ export const SEPOLIA_ID = 11155111;
 export const SEPOLIA_HEX = "0xaa36a7";
 
 type Addr = `0x${string}`;
-const MAIN_ADDR = {
-  game: (env.VITE_GAME_ADDRESS ?? "") as Addr,
-  token: (env.VITE_TOKEN_ADDRESS ?? "") as Addr,
-  vault: (env.VITE_VAULT_ADDRESS ?? "") as Addr,
-  cToken: (env.VITE_CTOKEN_ADDRESS ?? "") as Addr,
-};
 const AAVE_ADDR = {
   game: (env.VITE_AAVE_GAME_ADDRESS ?? "") as Addr,
   token: (env.VITE_AAVE_TOKEN_ADDRESS ?? "") as Addr,
@@ -25,7 +19,7 @@ const AAVE_ADDR = {
 export const PARTY_ADDR = party.game as Addr;
 export const PARTY_DEPLOY_BLOCK = party.block;
 export const PARTY_AVAILABLE = /^0x[0-9a-fA-F]{40}$/.test(PARTY_ADDR);
-export const CUSDT_ADDR = MAIN_ADDR.cToken;
+export const CUSDT_ADDR = party.cusdt as Addr;
 /** Mints free cUSDT in one transaction. */
 export const FAUCET_ADDR = party.faucet as Addr;
 export const CUSDT = "cUSDT";
@@ -40,7 +34,7 @@ export const DEPLOY_BLOCK = Number(env.VITE_AAVE_DEPLOY_BLOCK ?? 0);
 
 /** Earlier deployments of our games. Their settled rounds still count on the leaderboard. */
 export const PAST_PARTY = { address: "0xcbB22BB20237f8Cad2839F3Fc0C3076Db33541DA", block: 12311402 };
-export const PAST_QUICK = { address: MAIN_ADDR.game, block: Number(env.VITE_DEPLOY_BLOCK ?? 0) };
+export const PAST_QUICK = { address: (env.VITE_GAME_ADDRESS ?? "") as Addr, block: Number(env.VITE_DEPLOY_BLOCK ?? 0) };
 
 export const RPC_URL: string = env.VITE_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
 // Optional relayer proxy; empty means the SDK talks to Zama's public Sepolia relayer directly.
