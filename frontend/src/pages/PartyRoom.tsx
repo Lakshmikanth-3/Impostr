@@ -1,5 +1,5 @@
-import { left, useAction, useNow, useProfiles } from "../lib/hooks";
-import { useCallback, useEffect, useState } from "react";
+import { left, useAction, useNow, usePracticeBots, useProfiles } from "../lib/hooks";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
 import { ErrorBox, TxStatus } from "../components/ui";
@@ -10,7 +10,7 @@ import { useWallet } from "../lib/wallet";
 import { friendlyError } from "../lib/game";
 import {
   NONE, PARTY_CSYM, PARTY_SYM, getPartyRoom, impostersFor, pCancel, pClue, pDecryptMyCard, pFinalizeGame, pFinalizeRole,
-  pFinalizeTally, pJoin, pRequestTally, pSkip, pStart, pVote, partyAllowance, partyLogs, partyRead, voteRoundsFor, type PRoom,
+  pFinalizeTally, pJoin, pRequestTally, pSkip, pStart, pVote, pWarmVote, partyAllowance, partyLogs, partyRead, voteRoundsFor, type PRoom,
 } from "../lib/party";
 import { fallbackProfile, type Profile } from "../lib/profiles";
 import { IMPOSTER_CARD, wordAt } from "../lib/words";
@@ -46,7 +46,7 @@ function ShareLink({ id }: { id: string }) {
 
 export function PartyRoom() {
   const { id: idStr } = useParams();
-  const id = BigInt(idStr ?? "0");
+  const id = useMemo(() => BigInt(idStr ?? "0"), [idStr]);
   const w = useWallet();
   const now = useNow();
   const [room, setRoom] = useState<PRoom>();
@@ -54,13 +54,15 @@ export function PartyRoom() {
   const [roles, setRoles] = useState<Record<number, boolean>>({});
   const [settled, setSettled] = useState<{ tx: string; perWinner: bigint }>();
   const [clue, setClue] = useState("");
+  const [sentClue, setSentClue] = useState(-1); // rounds already played here, so the form hides before the next read
+  const [sentVote, setSentVote] = useState(-1);
   const [myCard, setMyCard] = useState<number>(); // set once you open your card; never stored
   const [pick, setPick] = useState<number>();
 
   const reload = useCallback(() => {
     getPartyRoom(id).then((r) => { setRoom(r); setLoadErr(undefined); }).catch((e) => setLoadErr(friendlyError(e)));
   }, [id]);
-  useEffect(() => { reload(); const t = setInterval(reload, 5000); return () => clearInterval(t); }, [reload]);
+  useEffect(() => { reload(); const t = setInterval(reload, 3000); return () => clearInterval(t); }, [reload]);
   // Roles of voted-out players come from the public Eliminated events (each one checked with a KMS proof).
   useEffect(() => {
     if (!room || room.voteRound === 0) return;
@@ -79,8 +81,14 @@ export function PartyRoom() {
   }, [room?.phase, id, settled]);
 
   const act = useAction(reload);
+  const bots = usePracticeBots(id, reload);
   const { clearErr } = act;
   useEffect(() => { clearErr(); }, [room?.phase, room?.voteRound]); // eslint-disable-line react-hooks/exhaustive-deps
+  // In a bot room everyone shares the host bot's SDK, so the encryption keys load once. It all runs in this page.
+  const encryptor = bots.active ? bots.seats[0] : w.address;
+  const seated = !!room?.players.some((p) => p.toLowerCase() === w.address?.toLowerCase());
+  const cluesOn = room?.phase === "Clues";
+  useEffect(() => { if (cluesOn && seated && encryptor) pWarmVote(encryptor).catch(() => {}); }, [cluesOn, seated, encryptor]);
   const raw = useProfiles(room ? room.players.filter((p) => p !== ZERO) : []);
   if (loadErr) return <div className="wrap" style={{ padding: 32 }}><ErrorBox error={loadErr} onRetry={reload} /></div>;
   if (!room) return <div className="wrap" style={{ padding: 32 }}><span className="spin" style={{ display: "inline-block", borderColor: "var(--lilac)", borderTopColor: "var(--ink)" }} /> Loading room…</div>;
@@ -96,6 +104,8 @@ export function PartyRoom() {
   const roleOf = (i: number) => (roles[i] === undefined ? "" : roles[i] ? " · IMPOSTER" : " · crew");
   const isImp = (i: number) => i === room.revealedImp1 || i === room.revealedImp2;
   const iAmOut = me >= 0 && out(me);
+  const isBot = (i: number) => bots.seats.includes(room.players[i]?.toLowerCase());
+  const live = !["Settled", "Cancelled"].includes(room.phase);
   const deadline = room.phaseDeadline;
 
   const seat = (i: number, note?: string) => {
@@ -105,6 +115,7 @@ export function PartyRoom() {
       <div key={i} className={"seat" + (room.phase === "Clues" && room.clueTurn === i ? " turn" : "")} style={out(i) ? { opacity: 0.55, filter: "grayscale(0.8)" } : undefined}>
         <span className="avatar" style={{ width: "100%", aspectRatio: "1" }}><Avatar kind={p.kind} size="100%" /></span>
         <b className="display" style={{ fontSize: 17 }}>{p.name}{i === me ? " (you)" : ""}</b>
+        {isBot(i) && <span className="chip small">BOT</span>}
         {out(i) && <b className="small" style={{ color: "#C4262C" }}>VOTED OUT{roleOf(i)}</b>}
         {note && <span className="small" style={{ fontWeight: 700 }}>{note}</span>}
       </div>
@@ -133,12 +144,19 @@ export function PartyRoom() {
         </span>
       </div>
 
+      {bots.active && live && (
+        <div className="txs" role="status" aria-live="polite" style={{ background: "var(--lilac)" }}>
+          <b className="display" style={{ minWidth: 90 }}>BOTS</b>
+          <span>{bots.status || "The bots are getting ready…"} <span className="small">Keep this tab open: it plays the bots' moves and checks each result for you.</span></span>
+        </div>
+      )}
+
       {room.phase === "Lobby" && (
         <section className="panel stack" style={{ background: "var(--sky)" }}>
           <h2 style={{ fontSize: 28 }}>{room.joined}/{room.maxPlayers} PLAYERS SEATED</h2>
           <PartyRules n={Math.max(room.joined, 4) <= room.maxPlayers ? room.maxPlayers : room.joined} />
           {seats((i) => (i < room.joined ? "✓ STAKED" : undefined))}
-          {now < room.lobbyDeadline && <ShareLink id={idStr!} />}
+          {now < room.lobbyDeadline && !bots.active && <ShareLink id={idStr!} />}
           <span>
             {now < room.lobbyDeadline
               ? <>The game starts when all {room.maxPlayers} seats fill{room.joined >= 4 ? <>, or when the host starts it now with {room.joined} players</> : null}. Room closes in <b>{left(room.lobbyDeadline, now)}</b>. If fewer than 4 players join by then, anyone can cancel the room and every stake is refunded in full.</>
@@ -163,7 +181,7 @@ export function PartyRoom() {
                 <span className="small">{room.cluesBeforeVote > 1 ? "One more clue round after this one, then the vote." : "The vote comes right after this clue round."}</span>
                 {seats((i) => (out(i) ? undefined : room.clues[room.clueRound][i] ? `“${room.clues[room.clueRound][i]}”` : i === room.clueTurn ? "thinking…" : i < room.clueTurn ? "(skipped)" : ""))}
                 <span>Time left in this round: <b>{left(deadline, now)}</b></span>
-                {me === room.clueTurn && !iAmOut && (
+                {me === room.clueTurn && !iAmOut && sentClue !== room.clueRound && (
                   myCard === undefined ? (
                   <b>Reveal your card first (it's on the right). Then the clue box checks you never say your own word.</b>
                 ) : (
@@ -171,7 +189,7 @@ export function PartyRoom() {
                   e.preventDefault();
                   const c = clue.trim(); // send exactly what passed the check
                   if (act.busy || clueBlock(c, secret)) return;
-                  act.run("Submit clue", async (st) => pClue(await sign(), id, c, st)).then((ok) => ok && setClue(""));
+                  act.run("Submit clue", async (st) => pClue(await sign(), id, c, st)).then((ok) => { if (ok) { setClue(""); setSentClue(room.clueRound); } });
                 }}>
                   <label htmlFor="pclue">Your clue</label><input id="pclue" value={clue} maxLength={MAX_CLUE_BYTES} onChange={(e) => setClue(e.target.value)} placeholder="One word" />
                   <button className="btn" disabled={act.busy || !!clueBlock(clue, secret)}>Submit clue</button>
@@ -179,7 +197,7 @@ export function PartyRoom() {
                 </form>
                 )
                 )}
-                {now >= deadline && <button className="btn ghost" disabled={act.busy} onClick={() => act.run("Skip missing clues", async (st) => pSkip(await sign(), id, st))}>Time's up: skip missing clues</button>}
+                {!bots.active && now >= deadline && <button className="btn ghost" disabled={act.busy} onClick={() => act.run("Skip missing clues", async (st) => pSkip(await sign(), id, st))}>Time's up: skip missing clues</button>}
               </section>
             )}
 
@@ -188,21 +206,21 @@ export function PartyRoom() {
                 <h2 style={{ fontSize: 26 }}>VOTE {room.voteRound + 1} · {room.votes}/{room.aliveCount} SEALED</h2>
                 {seats((i) => (out(i) ? undefined : room.hasVoted[i] ? "✓ voted" : "…"))}
                 <span>Time left: <b>{left(deadline, now)}</b></span>
-                {me >= 0 && !iAmOut && !room.hasVoted[me] && now < deadline && (
+                {me >= 0 && !iAmOut && !room.hasVoted[me] && sentVote !== room.voteRound && now < deadline && (
                   <div className="stack" style={{ gap: 10 }}>
                     <b>{myCard === IMPOSTER_CARD ? "Who do you want voted out? Blame a crew member." : `Who is ${room.numImposters - room.impostersCaught > 1 ? "an" : "the"} imposter?`} The most-voted player is out.</b>
                     <div className="row">{profiles.map((p, i) => i !== me && !out(i) && <button key={i} className={"btn " + (pick === i ? "" : "ghost")} onClick={() => setPick(i)}>{p.name}</button>)}</div>
                     {pick !== undefined && (
                       <div className="panel flat row" style={{ padding: 12 }}>
                         <span style={{ flex: "1 1 200px" }}>Seal your vote for <b>{profiles[pick].name}</b>? It's encrypted in your browser: nobody will ever see who you chose, only the totals.</span>
-                        <button className="btn" disabled={act.busy} onClick={() => act.run("Seal vote", async (st) => pVote(await sign(), id, pick, st)).then((ok) => ok && setPick(undefined))}>{act.busy ? "Sealing…" : "Seal your vote"}</button>
+                        <button className="btn" disabled={act.busy} onClick={() => act.run("Seal vote", async (st) => pVote(await sign(), id, pick, st, encryptor)).then((ok) => { if (ok) { setPick(undefined); setSentVote(room.voteRound); } })}>{act.busy ? "Sealing…" : "Seal your vote"}</button>
                       </div>
                     )}
                   </div>
                 )}
                 {me >= 0 && room.hasVoted[me] && <b className="display" style={{ fontSize: 22, color: "#C4262C" }}>YOUR VOTE IS SEALED.</b>}
                 {iAmOut && <span>You're out of this game, so you can't vote. You still win if your side wins.</span>}
-                {(room.votes === room.aliveCount || now >= deadline) && <div><button className="btn" disabled={act.busy} onClick={() => act.run("Open the vote totals", async (st) => pRequestTally(await sign(), id, st))}>Count the votes</button></div>}
+                {!bots.active && (room.votes === room.aliveCount || now >= deadline) && <div><button className="btn" disabled={act.busy} onClick={() => act.run("Open the vote totals", async (st) => pRequestTally(await sign(), id, st))}>Count the votes</button></div>}
               </section>
             )}
 
@@ -210,7 +228,7 @@ export function PartyRoom() {
               <section className="panel stack" style={{ background: "var(--butter)", alignItems: "center", textAlign: "center" }}>
                 <h2 style={{ fontSize: 30 }}>COUNTING THE VOTES</h2>
                 <span>The totals are ready to open. This step fetches them with a decryption proof, and the contract checks it before anyone is voted out. Individual votes stay secret forever.</span>
-                <button className="btn" disabled={act.busy} onClick={() => act.run("Verify the vote totals", async (st) => pFinalizeTally(await sign(), id, st))}>Verify the vote totals</button>
+                {bots.active ? <b><span className="spin" style={{ display: "inline-block", verticalAlign: "middle" }} /> The bots are doing this step for you…</b> : <button className="btn" disabled={act.busy} onClick={() => act.run("Verify the vote totals", async (st) => pFinalizeTally(await sign(), id, st))}>Verify the vote totals</button>}
               </section>
             )}
 
@@ -218,7 +236,7 @@ export function PartyRoom() {
               <section className="panel stack" style={{ background: "var(--peach)", alignItems: "center", textAlign: "center" }}>
                 <h2 style={{ fontSize: 30 }}>{profiles[room.lastEliminated]?.name.toUpperCase()} IS VOTED OUT</h2>
                 <span>With {room.lastTally[room.lastEliminated]} vote{room.lastTally[room.lastEliminated] === 1 ? "" : "s"}. Were they an imposter? Only their card is opened, with a decryption proof.</span>
-                <button className="btn" disabled={act.busy} onClick={() => act.run("Reveal their role", async (st) => pFinalizeRole(await sign(), id, st))}>Reveal their role</button>
+                {bots.active ? <b><span className="spin" style={{ display: "inline-block", verticalAlign: "middle" }} /> The bots are doing this step for you…</b> : <button className="btn" disabled={act.busy} onClick={() => act.run("Reveal their role", async (st) => pFinalizeRole(await sign(), id, st))}>Reveal their role</button>}
               </section>
             )}
 
@@ -247,7 +265,7 @@ export function PartyRoom() {
         <section className="panel stack" style={{ background: room.crewWon ? "var(--mint)" : "var(--pink)", alignItems: "center", textAlign: "center" }}>
           <h2 style={{ fontSize: 36 }}>{room.crewWon ? "THE CREW CAUGHT EVERY IMPOSTER!" : "THE IMPOSTERS SURVIVED!"}</h2>
           <span>{room.crewWon ? `All ${room.numImposters} imposter${room.numImposters > 1 ? "s were" : " was"} voted out.` : `After ${room.voteRound} vote round${room.voteRound > 1 ? "s" : ""}, ${room.numImposters - room.impostersCaught} imposter${room.numImposters - room.impostersCaught > 1 ? "s are" : " is"} still in.`} One last step opens who the imposters were and the word, checks the proof, and pays everyone.</span>
-          <button className="btn" disabled={act.busy} onClick={() => act.run("Reveal & pay out", async (st) => pFinalizeGame(await sign(), id, st))}>Reveal everything & pay out</button>
+          {bots.active ? <b><span className="spin" style={{ display: "inline-block", verticalAlign: "middle" }} /> The bots are doing this step for you…</b> : <button className="btn" disabled={act.busy} onClick={() => act.run("Reveal & pay out", async (st) => pFinalizeGame(await sign(), id, st))}>Reveal everything & pay out</button>}
         </section>
       )}
 
