@@ -1,7 +1,7 @@
 import type { Kind } from "../lib/characters";
 
 export const HOW_TO: { t: string; d: string; kind: Kind }[] = [
-  { t: "Join the table", d: "4 to 10 players put in the same test stake. It goes into a yield vault.", kind: "detective" },
+  { t: "Join the table", d: "4 to 10 players put in the same stake, sent as an encrypted cUSDT transfer.", kind: "detective" },
   { t: "Get your secret", d: "Everyone gets the same secret word, except the imposter (2 imposters at 8-10 players), whose card says \"you are the imposter\". Only you can open your card.", kind: "ninja" },
   { t: "Give your clues", d: "Take turns giving one public word that proves you know the secret without giving it away. Two clue rounds go around the table before the first vote.", kind: "scientist" },
   { t: "Vote someone out", d: "Seal an encrypted vote. The most-voted player is out and only their role is revealed. If an imposter is still in, play another clue round and vote again.", kind: "robot" },
@@ -10,7 +10,7 @@ export const HOW_TO: { t: string; d: string; kind: Kind }[] = [
 
 export const FAQ: { q: string; a: string }[] = [
   { q: "Do I need a crypto wallet?", a: "To play for real, yes: any Ethereum wallet (like MetaMask) on the Sepolia testnet. The demo needs no wallet at all." },
-  { q: "Is this real money?", a: "No. It runs on Sepolia with test tokens: Zama's test USDT, or Aave's test LINK in the Aave game. They have no value." },
+  { q: "Is this real money?", a: "No. It runs on Sepolia with test tokens: Zama's test cUSDT, or Aave's test LINK in the quick game. They have no value." },
   { q: "Can another player see my secret?", a: "No. Your card is encrypted on-chain and only your wallet is allowed to decrypt it." },
   { q: "Can the game creator see my secret?", a: "No. The imposter and word are drawn with on-chain encrypted randomness. Nobody, including the deployer, can read them before the reveal." },
   { q: "Can anyone see my vote?", a: "No. Votes are counted while still encrypted. Only the final totals per player are ever opened. The one exception is arithmetic: if you are the only person who votes in a round, the total shows your choice." },
@@ -22,9 +22,10 @@ export const FAQ: { q: string; a: string }[] = [
   { q: "How is the imposter chosen?", a: "The contract draws encrypted random seats for the imposters and an encrypted random word (one of 32) when the game starts." },
   { q: "Who wins?", a: "The crew wins when every imposter has been voted out. The imposters win if any of them is still in when the vote rounds run out. A tie in a vote removes nobody." },
   { q: "Do I get my stake back?", a: "Yes. Every player gets their full stake back, win or lose. Only the yield goes to the winning side." },
-  { q: "Where does the yield come from?", a: "You choose on the Play page. Fast demo yield (USDT) uses a test vault that pays a fixed accelerated rate from its own reserve, so the yield is simulated. Real Aave yield (LINK) lends the stakes to Aave V3 on Sepolia as test LINK (Aave's Sepolia stablecoins are over their supply caps) and pays the real interest they earn, which is small over a short round." },
-  { q: "What if Aave can't pay at the reveal?", a: "In the Aave game the stakes are withdrawn from Aave at the reveal. If Aave is short of cash, that transaction is refused and the room waits in the reveal stage. Nothing is lost: try Verify the result again later." },
-  { q: "What is cUSDT?", a: "Payouts are sent as cUSDT, Zama's official confidential USDT on Sepolia (an ERC-7984 token). Your balance is encrypted; only you can see it. The Aave game pays in cLINK the same way." },
+  { q: "Where does the yield come from?", a: "In the main game it is simulated: a fixed, accelerated test rate (0.5% of the stakes per minute, for up to 20 minutes), paid from a cUSDT reserve we put in the game contract. In the quick game it is real: the stakes are lent to Aave V3 on Sepolia as test LINK, and the winners share the interest Aave pays, which is small over a short round." },
+  { q: "What if Aave can't pay at the reveal?", a: "In the quick game the stakes are withdrawn from Aave at the reveal. If Aave is short of cash, that transaction is refused and the room waits in the reveal stage. Nothing is lost: try Verify the result again later." },
+  { q: "What is cUSDT?", a: "Zama's official confidential USDT on Sepolia (an ERC-7984 token). You stake it and you are paid in it. Balances and transfer amounts are encrypted, and only you can see yours. The app gives you 1,000 for free, and they have no value. The quick game pays in cLINK the same way." },
+  { q: "Why do I confirm a few things before my first game?", a: "A free signature lets your browser decrypt your own cUSDT balance, to check you can cover the stake. Then you confirm getting free cUSDT, letting the game take your stake (this lasts 30 days), and taking your seat. Later games need fewer steps." },
   { q: "What if someone doesn't give a clue?", a: "The clue round has a 10-minute timer. When it runs out, anyone can skip the missing clues so the game keeps moving." },
   { q: "What if someone doesn't vote?", a: "Voting closes after its timer. Missing votes simply don't count." },
   { q: "What if not enough players join?", a: "In the party game the host can start once 4 players are in. If fewer than 4 join within 30 minutes, anyone can cancel the room and everyone gets their stake back." },
