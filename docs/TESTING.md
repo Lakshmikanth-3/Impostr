@@ -2,7 +2,7 @@
 
 ## 1. Contract tests (Hardhat, FHEVM mock)
 
-`npm test`: 19 tests covering joins, dealing (exactly one imposter, card ACLs, randomness across 50 rooms),
+`npm test`: 48 tests across all the games and vaults. The quick-game tests cover joins, dealing (exactly one imposter, card ACLs, randomness across 50 rooms),
 clue turns and timers, encrypted votes (double, late, out-of-range), the tally rule, crew and imposter
 payouts, ERC-7984 privacy of payouts, tampered reveal proofs, and cancel/refund.
 
@@ -56,7 +56,7 @@ person with MetaMask can play a full real game in the browser.
 - Decrypted cLINK balances: imposter 5.0; crew 5.000112 each.
 - Settlement tx: [0xca5b5053…dfb17](https://sepolia.etherscan.io/tx/0xca5b5053f3d7bd62f20e080a26dcf437186786499a50497500a6cd1b2d2dfb17)
 
-Contract tests: 27 passing, including 5 for the 18-decimal LINK path (`test/LinkGame.ts`), which check the exact decrypted payouts.
+Contract tests: 5 for the 18-decimal LINK path (`test/LinkGame.ts`), which check the exact decrypted payouts.
 
 The first try used Aave's USDC. It failed at `joinRoom` with Aave error 51 (supply cap exceeded) and left an empty room 1 in the unused USDC game.
 
@@ -79,10 +79,16 @@ The first try used Aave's USDC. It failed at `joinRoom` with Aave error 51 (supp
 - Payouts as encrypted cUSDT: each of the 8 crew got 5 + 0.776157, both imposters 5.0 (decrypted by each player).
 - Settlement tx: [0x2bf73c08…5cc9](https://sepolia.etherscan.io/tx/0x2bf73c085d0340002365d4308188e48e84e2132e90db0ce913a0cbdc5db05cc9)
 
-Contract tests: 15 for `ImposterParty` (`test/ImposterParty.ts`): deals at 4/7/8/10 players, two imposters never on one seat, card privacy, 2 clue rounds before the first vote, an eliminated player skipped and unable to vote, ties, crew and imposter wins with payouts, early start, cancel, and a forged tally rejected.
+Contract tests: 17 for `ImposterParty` (`test/ImposterParty.ts`): deals at 4/7/8/10 players, two imposters never on one seat, card privacy, 2 clue rounds before the first vote, an eliminated player skipped and unable to vote, ties, crew and imposter wins with payouts, early start, cancel, and a forged tally rejected.
 
 Bug found on Sepolia: Zama's test USDT, like mainnet USDT, refuses to change one non-zero allowance to another. The app and scripts now reset a leftover allowance to 0 first.
 
 ## Gas-optimized party game (packed tally), 5 players
 
 Contract `ImposterParty` 0xcbB22BB20237f8Cad2839F3Fc0C3076Db33541DA. Run with `npm run e2e:party -- 5`: two clue rounds, five encrypted votes (about 527K gas each), the tally decrypted as one packed handle and checked against the KMS proof, then the role reveal and payouts. The crew won and each player decrypted their own cUSDT balance. [Settlement tx](https://sepolia.etherscan.io/tx/0xfb65324f952d60c67854ecb3f499121d0f9c0c3ef11be129e45538662b485815).
+
+## Yield vault solvency, 2026-12-12
+
+Found by reading the live vault between games: `MockYieldVault` kept a rounding remainder after its last share was redeemed, and that remainder kept compounding at the demo rate. In a simulation of one game a day, share rounding started taking part of players' stakes on day 7. No real game had lost a stake when this was found.
+
+The fix: an empty vault returns the remainder to its reserve, shares have six extra decimals, and deposits stop accruing one hour after the latest deposit, so an unfinished room cannot drain the reserve. `test/MockYieldVault.ts` has three tests; all three fail on the old contract. The vault address is immutable in the games, so the fix reaches Sepolia only with a redeploy of the vault and both USDT games. The Aave game uses a different vault.
