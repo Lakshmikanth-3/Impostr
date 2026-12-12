@@ -69,6 +69,7 @@ export function Privacy() {
         <span>• Votes stay encrypted, but totals are public. If only one person votes in a round, or everyone picks the same player, the totals show how they voted.</span>
         <span>• Clues are public on purpose. What you say can give you away.</span>
         <span>• This app keeps your decrypted card only in memory while the tab is open. It never saves it to storage, logs or URLs.</span>
+        <span>• In "Play now with bots", this browser holds the bots' test wallets, so it could open their cards. Those rooms are for practice. Your own card and vote are protected as usual.</span>
         <span>• Player names and characters are stored off-chain in a small database, signed by your wallet. They are public.</span>
         <span><b>{DISCLAIMER}</b></span>
       </div>
