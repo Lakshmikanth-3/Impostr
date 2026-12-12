@@ -1,8 +1,8 @@
-import { Contract, type ContractTransactionResponse, type DeferredTopicFilter, type JsonRpcSigner } from "ethers";
+import { Contract, type ContractTransactionResponse, type DeferredTopicFilter, type JsonRpcSigner, type Signer } from "ethers";
 import GameAbi from "./abi/ImposterGame.json";
 import TokenAbi from "./abi/TestUSD.json";
 import CTokenAbi from "./abi/ConfidentialTestUSD.json";
-import { ADDR, DEPLOY_BLOCK, MODE, OFFICIAL_CUSDT, SYM } from "./config";
+import { ADDR, DEPLOY_BLOCK, SYM } from "./config";
 import { readProvider } from "./wallet";
 // The FHE SDK (WASM) is large, so it loads only when a player first decrypts or votes.
 export const getZama = async (addr: string) => (await import("./zama")).getZama(addr);
@@ -54,20 +54,13 @@ export async function send(p: Promise<ContractTransactionResponse>, step?: TxSte
 
 export async function tokenBalance(addr: string): Promise<bigint> { return tokenRead().balanceOf(addr); }
 
-/** 1,000 test tokens: Zama's USDTMock mint, TestUSD's faucet, or LINK6 (which mints through Aave's faucet). */
-export async function faucet(s: JsonRpcSigner, step?: TxStep) {
-  // Zama's registry USDTMock has a public mint(to, amount) instead of faucet().
-  if (MODE !== "aave" && OFFICIAL_CUSDT)
-    return send(call(new Contract(ADDR.token, ["function mint(address,uint256)"], s), "mint", await s.getAddress(), 1000_000000n), step);
-  return send(call(tokenW(s), "faucet"), step);
-}
+/** 1,000 LINK6 for the quick game, minted through Aave's public faucet. */
+export const faucet = async (s: JsonRpcSigner, step?: TxStep) => send(call(tokenW(s), "faucet"), step);
 
 export async function ensureAllowance(s: JsonRpcSigner, amount: bigint, step?: TxStep) {
   const owner = await s.getAddress();
   const cur: bigint = await tokenRead().allowance(owner, ADDR.game);
   if (cur >= amount) return;
-  // USDT-style tokens (like Zama's test USDT) refuse to change one non-zero allowance to another: reset to 0 first.
-  if (cur > 0n) await send(call(tokenW(s), "approve", ADDR.game, 0n), step);
   await send(call(tokenW(s), "approve", ADDR.game, amount), step);
 }
 
@@ -121,13 +114,13 @@ export async function finalizeReveal(s: JsonRpcSigner, id: bigint, step?: TxStep
   return send(call(gameW(s), "finalizeReveal", id, res.abiEncodedClearValues, res.decryptionProof), step);
 }
 
-/** Encrypted ctUSD / cLINK balance handle; only the holder can decrypt it. */
-export async function decryptMyCtusd(s: JsonRpcSigner): Promise<bigint> {
+/** An encrypted ERC-7984 balance; only its holder can decrypt it. An account that never held any has an empty handle. */
+export async function decryptBalance(s: Signer, token: string): Promise<bigint> {
   const addr = await s.getAddress();
-  const handle: string = await new Contract(ADDR.cToken, CTokenAbi, readProvider).confidentialBalanceOf(addr);
+  const handle: string = await new Contract(token, CTokenAbi, readProvider).confidentialBalanceOf(addr);
   if (/^0x0+$/.test(handle)) return 0n;
   const sdk = await getZama(addr);
-  const out = await retryDecrypt(() => sdk.decryption.decryptValues([{ encryptedValue: handle as `0x${string}`, contractAddress: ADDR.cToken }]));
+  const out = await retryDecrypt(() => sdk.decryption.decryptValues([{ encryptedValue: handle as `0x${string}`, contractAddress: token as `0x${string}` }]));
   return BigInt(out[handle as `0x${string}`] as bigint);
 }
 
@@ -192,16 +185,6 @@ export async function quickMatch(s: JsonRpcSigner, stake: bigint, step?: (label:
   return id;
 }
 
-export type Settled = { roomId: bigint; imposterSeat: number; wordIndex: number; crewWon: boolean; yieldPerWinner: bigint; tx: string };
-export async function settledRounds(): Promise<Settled[]> {
-  const g = gameRead();
-  const logs = await queryAll(g.filters.Settled());
-  return logs.map((l) => {
-    const a = (l as unknown as { args: unknown[] }).args;
-    return { roomId: a[0] as bigint, imposterSeat: Number(a[1]), wordIndex: Number(a[2]), crewWon: a[3] as boolean, yieldPerWinner: a[4] as bigint, tx: l.transactionHash };
-  });
-}
-
 /** Maps wallet/contract errors to plain words. Never hides that something failed. */
 export function friendlyError(e: unknown): string {
   const err = e as { code?: string | number; shortMessage?: string; message?: string; revert?: { name?: string }; info?: { error?: { code?: number } } };
@@ -216,7 +199,8 @@ export function friendlyError(e: unknown): string {
     AlreadyVoted: "Your vote is already sealed.",
     TooEarly: "Too early: the timer for this stage has not run out.",
     TooLate: "Too late: the timer for this stage has run out.",
-    BadStake: "The stake must be more than zero.",
+    BadStake: "The stake must be more than 0 and at most 1,000.",
+    ERC7984UnauthorizedSpender: "The game needs your permission to take your cUSDT stake. Press the button again and confirm each step.",
     BadSize: "A room is for 4 to 10 players.",
     NotEnoughPlayers: "At least 4 players must be seated to start.",
     Eliminated_: "You were voted out of this game, so you can't give clues or vote. You still get your stake back, and you win if your side wins.",
@@ -227,7 +211,7 @@ export function friendlyError(e: unknown): string {
   if (/transfer amount exceeds balance|ERC20InsufficientBalance/i.test(m)) return `Not enough ${SYM}. Use the faucet in your wallet page.`;
   if (/missing revert data/i.test(m)) return "The game has already moved past that step. Nothing was sent; this page updates in a moment.";
   if (/timeout|timed out/i.test(m)) return "The privacy service is taking too long. Your card is still safe and sealed. Try again in a moment.";
-  if (MODE === "aave" && /reverted|CALL_EXCEPTION/i.test(m))
-    return "The transaction was refused. If this was the reveal, Aave may not have enough cash to pay back the stakes right now: nothing is lost, the room waits, and you can press Verify the result again later.";
+  if (/reverted|CALL_EXCEPTION/i.test(m))
+    return "The transaction was refused. If this was the quick game's reveal, Aave may not have enough cash to pay back the stakes right now: nothing is lost, the room waits, and you can press Verify the result again later.";
   return m.length > 220 ? m.slice(0, 220) + "…" : m;
 }

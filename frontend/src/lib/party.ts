@@ -1,14 +1,13 @@
 // The party game (4-10 players): same flow as the 4-player game, plus clue rounds, eliminations and
-// role reveals. It always runs on the main token and vault (Zama's official USDT / cUSDT).
+// role reveals. Stakes and payouts are encrypted transfers of Zama's official testnet cUSDT (ERC-7984).
 import { Contract, type DeferredTopicFilter, type Signer } from "ethers";
 import PartyAbi from "./abi/ImposterParty.json";
-import TokenAbi from "./abi/TestUSD.json";
-import { MAIN_ADDR, PARTY_ADDR, PARTY_DEPLOY_BLOCK } from "./config";
+import CTokenAbi from "./abi/ConfidentialTestUSD.json";
+import FaucetAbi from "./abi/ConfidentialFaucet.json";
+import { CUSDT, CUSDT_ADDR, FAUCET_ADDR, PARTY_ADDR, PARTY_DEPLOY_BLOCK } from "./config";
 import { readProvider } from "./wallet";
-import { call, getZama, inBatches, retryDecrypt, send, withRetry, type TxStep } from "./game";
+import { call, decryptBalance, getZama, inBatches, retryDecrypt, send, withRetry, type TxStep } from "./game";
 
-export const PARTY_SYM = "USDT";
-export const PARTY_CSYM = "cUSDT";
 export const NONE = 255;
 export const P_PHASES = ["None", "Lobby", "Clues", "Voting", "Tallying", "RoleReveal", "FinalReveal", "Settled", "Cancelled"] as const;
 export type PPhase = (typeof P_PHASES)[number];
@@ -27,7 +26,7 @@ export const voteRoundsFor = (n: number) => Math.floor((n - 1) / 2);
 
 export const partyRead = () => new Contract(PARTY_ADDR, PartyAbi, readProvider);
 const partyW = (s: Signer) => new Contract(PARTY_ADDR, PartyAbi, s);
-const tokenRead = () => new Contract(MAIN_ADDR.token, TokenAbi, readProvider);
+const cusdt = (s?: Signer) => new Contract(CUSDT_ADDR, CTokenAbi, s ?? readProvider);
 
 export async function getPartyRoom(id: bigint): Promise<PRoom> {
   const g = partyRead();
@@ -44,13 +43,24 @@ export async function getPartyRoom(id: bigint): Promise<PRoom> {
   };
 }
 
-export async function partyAllowance(s: Signer, amount: bigint, step?: TxStep) {
-  const cur: bigint = await tokenRead().allowance(await s.getAddress(), PARTY_ADDR);
-  if (cur >= amount) return;
-  const t = new Contract(MAIN_ADDR.token, TokenAbi, s);
-  // USDT-style tokens refuse to change one non-zero allowance to another: reset to 0 first.
-  if (cur > 0n) await send(call(t, "approve", PARTY_ADDR, 0n), step);
-  await send(call(t, "approve", PARTY_ADDR, amount), step);
+/** 1,000 free test cUSDT, straight into the player's encrypted balance. */
+export const claimCusdt = async (s: Signer, step?: TxStep) => send(call(new Contract(FAUCET_ADDR, FaucetAbi, s), "claim", await s.getAddress()), step);
+export const cusdtBalance = (s: Signer) => decryptBalance(s, CUSDT_ADDR);
+
+const OPERATOR_SECONDS = 30 * 86400;
+/**
+ * Gets a player ready to stake: enough cUSDT, and permission for the game to take the stake when they join.
+ * The balance is encrypted, so checking it asks the wallet for a free signature. Without this check a short
+ * balance would go unnoticed: the confidential transfer would move 0 and the seat would be paid nothing.
+ */
+export async function prepareStake(s: Signer, amount: bigint, step?: (label: string) => TxStep) {
+  const addr = await s.getAddress();
+  step?.(`Check your private ${CUSDT} balance (free signature)`)("wallet");
+  if ((await cusdtBalance(s)) < amount) await claimCusdt(s, step?.(`Get 1,000 free test ${CUSDT}`));
+  if (!(await withRetry(() => cusdt().isOperator(addr, PARTY_ADDR)))) {
+    // Good for 30 days. The game only ever moves the stake of the player who is joining.
+    await send(call(cusdt(s), "setOperator", PARTY_ADDR, Math.floor(Date.now() / 1000) + OPERATOR_SECONDS), step?.(`Let the game take your ${CUSDT} stake`));
+  }
 }
 
 export async function createParty(s: Signer, stake: bigint, size: number, step?: TxStep): Promise<bigint> {
@@ -128,7 +138,7 @@ export async function partyQuickMatch(s: Signer, stake: bigint, size: number, st
   const fit = (await openParties(30))
     .filter((r) => r.stake === stake && r.maxPlayers === size && r.joined < r.maxPlayers && r.lobbyDeadline > soon && !r.players.some((p) => p.toLowerCase() === me))
     .sort((a, b) => b.joined - a.joined || Number(a.id - b.id))[0];
-  await partyAllowance(s, stake, step?.(`Approve ${PARTY_SYM}`));
+  await prepareStake(s, stake, step);
   if (fit) { await pJoin(s, fit.id, step?.(`Join room #${fit.id}`)); return fit.id; }
   const id = await createParty(s, stake, size, step?.("Open a new room"));
   await pJoin(s, id, step?.("Take your seat"));

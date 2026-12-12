@@ -1,6 +1,6 @@
 import { Avatar } from "./Avatar";
 import type { Profile } from "../lib/profiles";
-import { AAVE_AVAILABLE, ETHERSCAN, MODE, OFFICIAL_CUSDT, SYM, setMode } from "../lib/config";
+import { ETHERSCAN } from "../lib/config";
 import { short } from "../lib/format";
 
 export type TxState = { s: "prep" | "wallet" | "pending" | "done"; hash?: string; label: string } | null;
@@ -34,23 +34,5 @@ export function PlayerTag({ p, size = 40 }: { p?: Profile; size?: number }) {
       <span className="avatar" style={{ width: size, height: size, borderRadius: 8 }}><Avatar kind={p.kind} size="100%" /></span>
       <span><b>{p.name}</b> <span className="small muted">{short(p.address)}</span></span>
     </span>
-  );
-}
-
-/** Picks which of the two games you play: the fast tUSD game or the real Aave LINK game. */
-export function ModeSwitch() {
-  if (!AAVE_AVAILABLE) return null;
-  const opt = (m: "demo" | "aave", label: string) => (
-    <button className={"btn " + (MODE === m ? "" : "ghost")} aria-pressed={MODE === m} onClick={() => MODE !== m && setMode(m)}>{label}</button>
-  );
-  return (
-    <div className="panel stack" style={{ gap: 8 }}>
-      <b>YIELD SOURCE</b>
-      <div className="row" role="group" aria-label="Yield source">{opt("demo", `Fast demo yield (${MODE === "aave" ? (OFFICIAL_CUSDT ? "USDT" : "tUSD") : SYM})`)}{opt("aave", "Real Aave yield (LINK)")}</div>
-      <span className="small">{MODE === "aave"
-        ? "Stakes are lent to Aave V3 on Sepolia and the winners share the real interest they earn. It is small over a short round, so payouts show 6 decimals. If Aave is short of cash at the reveal, the payout waits: nothing is lost and you can verify the result again later. The stake is Aave's test LINK, because Aave's Sepolia stablecoins are full (over their supply caps). The faucet mints it from Aave's public faucet."
-        : "Stakes go into a test vault that pays a fixed simulated rate from its own reserve, so every round shows a visible yield. " + (OFFICIAL_CUSDT ? "Stakes are Zama's official test USDT and payouts are Zama's official confidential cUSDT (ERC-7984), from Zama's Sepolia token registry." : "Test tUSD comes from our faucet.")}
-        {" "}Each mode is its own game contract with its own rooms.</span>
-    </div>
   );
 }

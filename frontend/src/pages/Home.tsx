@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getRoom, openRoomIds, type Room } from "../lib/game";
-import { CSYM, PARTY_AVAILABLE, SYM, isDeployed } from "../lib/config";
-import { PARTY_SYM, openParties, type PRoom } from "../lib/party";
+import { CUSDT, QUICK_AVAILABLE, SYM, isDeployed } from "../lib/config";
+import { openParties, type PRoom } from "../lib/party";
 import { fmt } from "../lib/format";
 
 /** Real open rooms on Sepolia (party and quick games), read from the contracts. Shown only when there is at least one. */
@@ -12,8 +12,8 @@ function LiveRooms() {
   useEffect(() => {
     if (!isDeployed()) return;
     const load = () => {
-      openRoomIds(6).then((ids) => Promise.all(ids.map(getRoom))).then(setRooms).catch(() => {});
-      if (PARTY_AVAILABLE) openParties(6).then(setParties).catch(() => {});
+      if (QUICK_AVAILABLE) openRoomIds(6).then((ids) => Promise.all(ids.map(getRoom))).then(setRooms).catch(() => {});
+      openParties(6).then(setParties).catch(() => {});
     };
     load();
     const t = setInterval(load, 15000);
@@ -29,7 +29,7 @@ function LiveRooms() {
           {parties.map((r) => (
             <Link key={`party-${r.id}`} to={`/party/${r.id}`} className="panel stack" style={{ padding: 16, gap: 4, textDecoration: "none", boxShadow: "4px 4px 0 var(--ink)" }}>
               <b className="display" style={{ fontSize: 22 }}>PARTY ROOM #{r.id.toString()}</b>
-              <span>{r.joined}/{r.maxPlayers} seated · {fmt(r.stake)} {PARTY_SYM} stake</span>
+              <span>{r.joined}/{r.maxPlayers} seated · {fmt(r.stake)} {CUSDT} stake</span>
               <span className="small">{r.maxPlayers - r.joined} seat{r.maxPlayers - r.joined === 1 ? "" : "s"} left · join →</span>
             </Link>
           ))}
@@ -105,7 +105,7 @@ export function Home() {
         <div className="wrap grid" style={{ padding: "40px 24px", "--min": "300px" } as React.CSSProperties}>
           <div className="panel stack" style={{ background: "var(--lilac)" }}>
             <h2 style={{ fontSize: 30 }}>WHAT STAYS SECRET</h2>
-            <span>Who the imposter is, until the reveal.</span><span>The secret word, until the reveal.</span><span>Every individual vote, forever.</span><span>Your {CSYM} payout balance, forever.</span>
+            <span>Who the imposter is, until the reveal.</span><span>The secret word, until the reveal.</span><span>Every individual vote, forever.</span><span>Your {CUSDT} balance, forever.</span>
           </div>
           <div className="panel stack" style={{ background: "var(--butter)" }}>
             <h2 style={{ fontSize: 30 }}>HOW CONFIDENTIAL GAMING WORKS</h2>
@@ -114,7 +114,7 @@ export function Home() {
           </div>
           <div className="panel stack" style={{ background: "var(--peach)" }}>
             <h2 style={{ fontSize: 30 }}>HOW THE YIELD WORKS</h2>
-            <span>Every stake sits in a yield vault while you play. Afterwards everyone gets their stake back, and the winners split what it earned.</span>
+            <span>Stakes earn a simulated test yield while you play. Afterwards everyone gets their {CUSDT} stake back, and the winners split the yield.</span>
           </div>
           <div className="panel stack" style={{ background: "var(--pink)" }}>
             <h2 style={{ fontSize: 30 }}>PROVABLY VERIFIED RESULTS</h2>

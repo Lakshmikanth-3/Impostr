@@ -9,13 +9,13 @@ import { SecretCard } from "./Room";
 import { useWallet } from "../lib/wallet";
 import { friendlyError } from "../lib/game";
 import {
-  NONE, PARTY_CSYM, PARTY_SYM, getPartyRoom, impostersFor, pCancel, pClue, pDecryptMyCard, pFinalizeGame, pFinalizeRole,
-  pFinalizeTally, pJoin, pRequestTally, pSkip, pStart, pVote, pWarmVote, partyAllowance, partyLogs, partyRead, voteRoundsFor, type PRoom,
+  NONE, getPartyRoom, impostersFor, pCancel, pClue, pDecryptMyCard, pFinalizeGame, pFinalizeRole,
+  pFinalizeTally, pJoin, pRequestTally, pSkip, pStart, pVote, pWarmVote, prepareStake, partyLogs, partyRead, voteRoundsFor, type PRoom,
 } from "../lib/party";
-import { fallbackProfile, type Profile } from "../lib/profiles";
+import { distinctCharacters, fallbackProfile, type Profile } from "../lib/profiles";
 import { IMPOSTER_CARD, wordAt } from "../lib/words";
 import { fmt, roomId, short, ZERO } from "../lib/format";
-import { ETHERSCAN } from "../lib/config";
+import { CUSDT, ETHERSCAN } from "../lib/config";
 
 const PHASE_LABEL: Record<string, string> = {
   Lobby: "LOBBY", Clues: "CLUES", Voting: "VOTING", Tallying: "COUNTING VOTES", RoleReveal: "VOTED OUT",
@@ -95,7 +95,7 @@ export function PartyRoom() {
   if (room.phase === "None") return <div className="wrap stack" style={{ padding: 32 }}><h1>ROOM #{idStr} DOESN'T EXIST</h1><Link to="/play">Back to Play</Link></div>;
 
   const n = room.phase === "Lobby" ? room.maxPlayers : room.joined;
-  const profiles: Profile[] = room.players.slice(0, Math.max(n, room.joined)).map((a) => raw[a.toLowerCase()] ?? fallbackProfile(a));
+  const profiles: Profile[] = distinctCharacters(room.players.slice(0, Math.max(n, room.joined)).map((a) => raw[a.toLowerCase()] ?? fallbackProfile(a)), w.address);
   const me = w.address ? room.players.findIndex((p) => p.toLowerCase() === w.address!.toLowerCase()) : -1;
   const sign = async () => w.getSigner();
   const secret = myCard !== undefined && myCard !== IMPOSTER_CARD ? wordAt(myCard) : undefined;
@@ -137,7 +137,7 @@ export function PartyRoom() {
       <div className="row" style={{ justifyContent: "space-between" }}>
         <h1 className="tag">PARTY ROOM #{idStr}</h1>
         <span className="row">
-          <span className="chip">Stake {fmt(room.stake)} {PARTY_SYM}</span>
+          <span className="chip">Stake {fmt(room.stake)} {CUSDT}</span>
           <span className="chip">{room.phase === "Lobby" ? `${room.joined}/${room.maxPlayers} seated` : `${room.aliveCount}/${room.joined} still in`}</span>
           {room.phase !== "Lobby" && room.phase !== "Cancelled" && <span className="chip">Vote {Math.min(room.voteRound + (["Clues", "Voting", "Tallying"].includes(room.phase) ? 1 : 0), room.maxVoteRounds)} of {room.maxVoteRounds}</span>}
           <span className="chip" style={{ background: "var(--butter)" }}>{PHASE_LABEL[room.phase] ?? room.phase}</span>
@@ -163,7 +163,7 @@ export function PartyRoom() {
               : room.joined >= 4 ? <>The lobby time is over. Anyone can start the game with the {room.joined} players seated.</> : <>The room didn't get 4 players in time. Anyone can cancel it and everyone gets their stake back.</>}
           </span>
           <div className="row">
-            {me < 0 && now < room.lobbyDeadline && <button className="btn" disabled={act.busy} onClick={() => act.run("Take a seat", async (st) => { const s = await sign(); await partyAllowance(s, room.stake, st); await pJoin(s, id, st); })}>Join for {fmt(room.stake)} {PARTY_SYM}</button>}
+            {me < 0 && now < room.lobbyDeadline && <button className="btn" disabled={act.busy} onClick={() => act.run("Take a seat", async (st) => { const s = await sign(); await prepareStake(s, room.stake, act.step); await pJoin(s, id, st); })}>Join for {fmt(room.stake)} <span className="sym">{CUSDT}</span></button>}
             {room.joined >= 4 && room.joined < room.maxPlayers && (isHost || now >= room.lobbyDeadline) && (
               <button className="btn" disabled={act.busy} onClick={() => act.run("Start the game", async (st) => pStart(await sign(), id, st))}>Start now with {room.joined} players</button>
             )}
@@ -280,11 +280,11 @@ export function PartyRoom() {
               const won = isImp(i) !== room.crewWon;
               return <div key={i} className="row" style={{ justifyContent: "space-between", borderBottom: "2px dashed var(--ink)", padding: "4px 0" }}>
                 <span><span className="avatar" style={{ width: 30, height: 30, display: "inline-block", verticalAlign: "middle" }}><Avatar kind={p.kind} size="100%" /></span> {p.name}{i === me ? " (you)" : ""}{isImp(i) ? " · imposter" : ""}{out(i) ? " · voted out" : ""}</span>
-                <b>{fmt(room.stake)}{won && settled?.perWinner ? ` + ${fmt(settled.perWinner, 6)}` : won && !settled ? " + …" : ""} {PARTY_CSYM}</b>
+                <b>{fmt(room.stake)}{won && settled?.perWinner ? ` + ${fmt(settled.perWinner, 6)}` : won && !settled ? " + …" : ""} {CUSDT}</b>
               </div>;
             })}
           </div>
-          <span className="small">Everyone gets their stake back; the winners split the yield, paid as private {PARTY_CSYM} (Zama's official confidential USDT). Each step was checked on-chain with a decryption proof.
+          <span className="small">Everyone gets their stake back; the winners split the yield, paid as private {CUSDT} (Zama's official confidential USDT). Each step was checked on-chain with a decryption proof.
             {settled && <> <a href={`${ETHERSCAN}/tx/${settled.tx}`} target="_blank" rel="noreferrer">Settlement transaction ({short(settled.tx)})</a>. Any player can send this last step, so it may come from another player’s address.</>}</span>
           <Link className="btn" to="/play" style={{ alignSelf: "flex-start" }}>Play again</Link>
         </section>

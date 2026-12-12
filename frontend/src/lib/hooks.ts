@@ -22,7 +22,9 @@ export function useAction(reload: () => void) {
     try { await fn((s, h) => setTx({ s, hash: h, label })); reload(); return true; }
     catch (e) { setErr(friendlyError(e)); setTx(null); return false; }
   };
-  return { tx, err, run, clearErr: () => { setErr(undefined); setTx((t) => (t?.s === "done" ? null : t)); }, busy: !!tx && tx.s !== "done" };
+  /** For an action made of several transactions: shows its own label for each one. */
+  const step = (label: string): TxStep => (s, hash) => setTx({ s, hash, label });
+  return { tx, err, run, step, clearErr: () => { setErr(undefined); setTx((t) => (t?.s === "done" ? null : t)); }, busy: !!tx && tx.s !== "done" };
 }
 
 /** Profiles for a list of addresses; refetches when the local player saves a new one. */

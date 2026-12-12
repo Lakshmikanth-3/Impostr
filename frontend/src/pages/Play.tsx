@@ -4,9 +4,9 @@ import { Link, useNavigate } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
 import { CHARACTER_NAMES, KINDS, type Kind } from "../lib/characters";
 import type { Profile } from "../lib/profiles";
-import { ErrorBox, ModeSwitch, TxStatus, type TxState } from "../components/ui";
+import { ErrorBox, TxStatus, type TxState } from "../components/ui";
 import { useWallet } from "../lib/wallet";
-import { MODE, PARTY_AVAILABLE, SYM, isDeployed } from "../lib/config";
+import { CUSDT, QUICK_AVAILABLE, SYM, isDeployed } from "../lib/config";
 import { PartyPlay } from "./PartyPlay";
 import { createRoom, ensureAllowance, friendlyError, getRoom, joinRoom, myRoomIds, openRoomIds, quickMatch, tokenBalance, type Room } from "../lib/game";
 import { fmt, toUnits } from "../lib/format";
@@ -16,14 +16,14 @@ const PRESETS = ["5", "10", "25", "50"];
 
 export function NeedWallet({ children, title = "CONNECT YOUR WALLET TO PLAY" }: { children: React.ReactNode; title?: string }) {
   const w = useWallet();
-  if (!isDeployed()) return <div className="wrap" style={{ padding: "32px 24px" }}><div className="err"><b>The game contracts are not configured.</b> Set VITE_GAME_ADDRESS and the other addresses in frontend/.env. Meanwhile, <Link to="/demo">try the demo</Link>.</div></div>;
+  if (!isDeployed()) return <div className="wrap" style={{ padding: "32px 24px" }}><div className="err"><b>The game contracts are not configured.</b> Set VITE_PARTY_GAME_ADDRESS and the other addresses in frontend/.env. Meanwhile, <Link to="/demo">try the demo</Link>.</div></div>;
   if (!w.address) return (
     <div className="wrap stack" style={{ padding: "48px 24px", alignItems: "center", textAlign: "center" }}>
       <h1 style={{ fontSize: 44 }}>{title}</h1>
       <ol className="stack" style={{ margin: 0, padding: 0, listStyle: "none", gap: 8, textAlign: "left", maxWidth: 560 }}>
         <li><b>1. Get a wallet.</b> <a href="https://metamask.io/download/" target="_blank" rel="noreferrer">Install MetaMask</a> (free browser extension).</li>
         <li><b>2. Get free Sepolia ETH</b> for gas from a faucet, such as <a href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank" rel="noreferrer">Google's Sepolia faucet</a>.</li>
-        <li><b>3. Connect here</b>, then get free test {SYM} on the Wallet page. No real money is used.</li>
+        <li><b>3. Connect here</b>, then press Play. The app gives you free test {CUSDT}. No real money is used.</li>
       </ol>
       <div className="row" style={{ justifyContent: "center" }}>
         {w.hasWallet ? <button className="btn" onClick={() => w.connect().catch(() => {})}>Connect wallet</button> : <a className="btn" href="https://metamask.io/download/" target="_blank" rel="noreferrer">Install MetaMask</a>}
@@ -195,12 +195,13 @@ export function Play() {
     <NeedWallet>
       <div className="wrap stack" style={{ padding: "32px 24px", gap: 24 }}>
         <PlayerSetup />
-        {PARTY_AVAILABLE && MODE !== "aave" && <PartyPlay />}
-        <h2 className="tag" style={{ alignSelf: "flex-start" }}>{PARTY_AVAILABLE && MODE !== "aave" ? "QUICK 4-PLAYER GAME" : "PLAY"}</h2>
-        <span className="small" style={{ marginTop: -14 }}>One clue round and one vote, about 5 minutes. Here you can also switch the yield source to real Aave interest.</span>
-        <ModeSwitch />
-        <QuickMatch />
-        <div className="grid" style={{ "--min": "420px" } as React.CSSProperties}><CreateRoom /><JoinRoom /></div>
+        <PartyPlay />
+        {QUICK_AVAILABLE && <>
+          <h2 className="tag" style={{ alignSelf: "flex-start" }}>QUICK 4-PLAYER GAME · REAL AAVE YIELD</h2>
+          <span className="small" style={{ marginTop: -14 }}>Exactly 4 real players, one clue round and one vote, about 5 minutes. Stakes are Aave's test {SYM}, lent to Aave V3 on Sepolia, and the winners share the real interest. It is small over a short round, so payouts show 6 decimals. Get test {SYM} on the <Link to="/wallet">Wallet page</Link>.</span>
+          <QuickMatch />
+          <div className="grid" style={{ "--min": "420px" } as React.CSSProperties}><CreateRoom /><JoinRoom /></div>
+        </>}
       </div>
     </NeedWallet>
   );

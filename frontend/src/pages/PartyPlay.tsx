@@ -3,23 +3,20 @@ import { Link, useNavigate } from "react-router-dom";
 import { ErrorBox, TxStatus, type TxState } from "../components/ui";
 import { useWallet } from "../lib/wallet";
 import { friendlyError } from "../lib/game";
-import { MAIN_ADDR } from "../lib/config";
-import { PARTY_SYM, createParty, getPartyRoom, myParties, openParties, pJoin, partyAllowance, partyQuickMatch, type PRoom } from "../lib/party";
+import { CUSDT } from "../lib/config";
+import { createParty, getPartyRoom, myParties, openParties, pJoin, prepareStake, partyQuickMatch, type PRoom } from "../lib/party";
 import { startBotGame } from "../lib/bots";
 import { PartyRules } from "./PartyRoom";
 import { fmt, toUnits } from "../lib/format";
-import { Contract } from "ethers";
-import { readProvider } from "../lib/wallet";
 
 const STAKES = ["5", "10", "25"];
 const SIZES = [4, 5, 6, 7, 8, 9, 10];
-const balanceOf = (a: string): Promise<bigint> => new Contract(MAIN_ADDR.token, ["function balanceOf(address) view returns (uint256)"], readProvider).balanceOf(a);
 
 function PartyRow({ r }: { r: PRoom }) {
   return (
     <Link to={`/party/${r.id}`} className="txs" style={{ textDecoration: "none", justifyContent: "space-between", background: "var(--paper)" }}>
       <b className="display">PARTY #{r.id.toString()}</b>
-      <span>{fmt(r.stake)} {PARTY_SYM} · {r.phase === "Lobby" ? `${r.joined}/${r.maxPlayers} seated` : `${r.joined} players`} · {r.phase}</span>
+      <span>{fmt(r.stake)} {CUSDT} · {r.phase === "Lobby" ? `${r.joined}/${r.maxPlayers} seated` : `${r.joined} players`} · {r.phase}</span>
     </Link>
   );
 }
@@ -48,14 +45,11 @@ export function PartyPlay() {
     return () => clearInterval(t);
   }, [load]);
 
-  const check = async (amt: bigint) => {
-    if ((await balanceOf(w.address!)) < amt) throw new Error(`Not enough ${PARTY_SYM}. Get free test tokens on your Wallet page first.`);
-  };
   const step = (label: string) => (s: "wallet" | "pending" | "done", h?: string) => setTx({ s, hash: h, label });
 
   const quick = async () => {
     setErr(undefined);
-    try { const amt = toUnits(stake); await check(amt); nav(`/party/${await partyQuickMatch(await w.getSigner(), amt, size, step)}`); }
+    try { const amt = toUnits(stake); nav(`/party/${await partyQuickMatch(await w.getSigner(), amt, size, step)}`); }
     catch (e) { setErr(friendlyError(e)); setTx(null); }
   };
   const withBots = async () => {
@@ -63,7 +57,6 @@ export function PartyPlay() {
     setTx({ s: "prep", label: "Getting the bots ready" });
     try {
       const amt = toUnits(stake);
-      await check(amt);
       nav(`/party/${await startBotGame(await w.getSigner(), amt, size, step)}`);
     } catch (e) { setErr(friendlyError(e)); setTx(null); }
   };
@@ -71,8 +64,7 @@ export function PartyPlay() {
     setErr(undefined);
     try {
       const s = await w.getSigner(), amt = toUnits(stake);
-      await check(amt);
-      await partyAllowance(s, amt, step(`Approve ${PARTY_SYM}`));
+      await prepareStake(s, amt, step);
       const id = await createParty(s, amt, size, step("Create room"));
       await pJoin(s, id, step("Take your seat"));
       nav(`/party/${id}`);
@@ -87,8 +79,8 @@ export function PartyPlay() {
         <b>How many players?</b>
         <div className="row">{SIZES.map((n) => <button key={n} className={"btn " + (size === n ? "" : "ghost")} onClick={() => setSize(n)} aria-pressed={size === n}>{n}</button>)}</div>
         <PartyRules n={size} />
-        <b>Stake</b>
-        <div className="row">{STAKES.map((p) => <button key={p} className={"btn " + (stake === p ? "" : "ghost")} onClick={() => setStake(p)}>{p} {PARTY_SYM}</button>)}</div>
+        <b>Stake <span className="small">(free test {CUSDT}, sent as an encrypted transfer)</span></b>
+        <div className="row">{STAKES.map((p) => <button key={p} className={"btn " + (stake === p ? "" : "ghost")} onClick={() => setStake(p)}>{p} <span className="sym">{CUSDT}</span></button>)}</div>
         <div className="row">
           <button className="btn" onClick={withBots} disabled={busy}>▶ Play now with bots</button>
           <button className="btn ghost" onClick={quick} disabled={busy}>Find me a game</button>

@@ -7,7 +7,7 @@ import { CHARACTER_NAMES, type Kind } from "../lib/characters";
 import { Reveal } from "../components/Reveal";
 import type { Profile } from "../lib/profiles";
 import { WORDS } from "../lib/words";
-import { CSYM, SYM } from "../lib/config";
+import { CUSDT } from "../lib/config";
 import { clueError } from "../lib/clues";
 
 const DEMO_CLUES: Record<string, string[]> = {
@@ -129,7 +129,7 @@ function DemoRound({ onPlayAgain }: { onPlayAgain: () => void }) {
       {stage === "reveal" && votes && (
         <section className="panel">
           <Reveal d={{ players, imposter: setup.imposter, word: setup.wordIndex, votes, crewWon, stake: 10_000_000n, yieldPerWinner: crewWon ? 333_333n : 1_000_000n, me: 0, simulated: true }} onPlayAgain={onPlayAgain} />
-          <p className="small">Demo numbers are made up: a 10 {SYM} stake and 1.00 {SYM} of yield, paid out as {CSYM}. <Link to="/play">Play a real round on Sepolia →</Link></p>
+          <p className="small">Demo numbers are made up: a 10 {CUSDT} stake and 1.00 {CUSDT} of yield. <Link to="/play">Play a real round on Sepolia →</Link></p>
         </section>
       )}
     </div>
