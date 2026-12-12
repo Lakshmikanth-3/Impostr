@@ -9,6 +9,7 @@ Deadline: December 14, 2026, 23:59 AOE.
 - [x] `supabase/schema.sql` run in the Supabase project
 - [x] Frontend hosted: https://impostr-yield.vercel.app
 - [x] Full rounds on Sepolia in all three games (`npm run e2e -- --cusdt` / `--aave`); settlement txs in the README and TESTING.md
+- [ ] Redeploy the fixed yield vault and both USDT games, then update the app and README addresses (see "Yield vault solvency" in TESTING.md). Do this before recording the video
 - [ ] One round in the browser with MetaMask (card reveal and vote)
 - [x] README: live link, contract addresses, solo test guide
 - [ ] README: add the video link once uploaded
