@@ -2,7 +2,7 @@
 
 ## 1. Contract tests (Hardhat, FHEVM mock)
 
-`npm test`: 48 tests across all the games and vaults. The quick-game tests cover joins, dealing (exactly one imposter, card ACLs, randomness across 50 rooms),
+`npm test`: 49 tests across all the games and vaults. The quick-game tests cover joins, dealing (exactly one imposter, card ACLs, randomness across 50 rooms),
 clue turns and timers, encrypted votes (double, late, out-of-range), the tally rule, crew and imposter
 payouts, ERC-7984 privacy of payouts, tampered reveal proofs, and cancel/refund.
 
@@ -91,4 +91,4 @@ Contract `ImposterParty` 0xcbB22BB20237f8Cad2839F3Fc0C3076Db33541DA. Run with `n
 
 Found by reading the live vault between games: `MockYieldVault` kept a rounding remainder after its last share was redeemed, and that remainder kept compounding at the demo rate. In a simulation of one game a day, share rounding started taking part of players' stakes on day 7. No real game had lost a stake when this was found.
 
-The fix: an empty vault returns the remainder to its reserve, shares have six extra decimals, and deposits stop accruing one hour after the latest deposit, so an unfinished room cannot drain the reserve. `test/MockYieldVault.ts` has three tests; all three fail on the old contract. The vault address is immutable in the games, so the fix reaches Sepolia only with a redeploy of the vault and both USDT games. The Aave game uses a different vault.
+The fix: an empty vault returns the remainder to its reserve, shares have six extra decimals, and deposits stop accruing 20 minutes after the latest deposit, which slows how fast an unfinished room uses up the reserve. If the reserve ever runs out, games pay no yield until it is refilled, but stakes are safe. Anyone can also move an unfinished room to its end once its timers pass. `test/MockYieldVault.ts` has four tests, including an abandoned 100-token room followed by 70 games; the first three were run against the old contract and failed. The vault address is immutable in the games, so the fix reaches Sepolia only with a redeploy of the vault and both USDT games. The Aave game uses a different vault.
