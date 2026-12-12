@@ -3,25 +3,27 @@
 // encrypted vote, and runs the proof-checked reveal steps, so nobody has to wait for other people.
 // Because this page holds the bots' keys, bot rooms are for practice and demos, not for playing strangers.
 import { Contract, Wallet, parseEther, type Signer, type TransactionRequest } from "ethers";
-import { MAIN_ADDR, PARTY_ADDR } from "./config";
+import { CUSDT_ADDR, FAUCET_ADDR, PARTY_ADDR } from "./config";
 import { botClue, botTurns, botVote } from "./botBrain";
 import { withRetry, type TxStep } from "./game";
 import PartyAbi from "./abi/ImposterParty.json";
 import {
   createParty, getPartyRoom, pCancel, pDecryptMyCard, pFinalizeGame, pFinalizeRole, pFinalizeTally, pJoin, pRequestTally, pSkip, pVote,
-  partyAllowance, type PRoom,
+  cusdtBalance, prepareStake, type PRoom,
 } from "./party";
 import { readProvider } from "./wallet";
 
 const STORE = "impostr-practice-bots";
 const TIP = 10_000_000n; // 0.01 gwei
-const HOST_GAS = 20_000_000n; // a game's worth for the host bot, which runs every reveal step and the payout
-const BOT_GAS = 8_000_000n; // and for the others: join, clues, votes
 const MIN_FUND = parseEther("0.0001");
-const JOIN_GAS = 5_000_000n; // the last seat also deals the cards, so an estimate made earlier is too low
+// The last seat also deals the cards, so an estimate made earlier is too low. Dealing 10 cards used 8.9M gas on Sepolia.
+const joinGas = (size: number) => 3_000_000n + 800_000n * BigInt(size);
+/** Gas a bot needs to finish one game: cUSDT, its seat, clues and votes. The host bot also runs every reveal step and the payout. */
+const gameGas = (size: number, host: boolean) => joinGas(size) + (host ? 12_000_000n : 3_000_000n);
 const CLUE_GAS = 400_000n;
-const TOKEN_GAS = 150_000n;
-const ERC20 = ["function balanceOf(address) view returns (uint256)", "function allowance(address,address) view returns (uint256)", "function approve(address,uint256) returns (bool)", "function mint(address,uint256)"];
+const CLAIM_GAS = 1_500_000n;
+const OPERATOR_GAS = 250_000n;
+const CTOKEN = ["function isOperator(address,address) view returns (bool)", "function setOperator(address,uint48)"];
 
 type Store = { keys: string[]; rooms: Record<string, number> };
 const read = (): Store => {
@@ -69,11 +71,12 @@ export async function botAddresses(id: bigint) { return (await loadBots(botsInRo
  * Tops the bots up from the player's wallet in one transaction; bot 1 passes the rest on. Resolves as soon as
  * that transaction is sent; `ready` settles when every bot has its gas money. No popup when they still have enough.
  */
-async function fund(player: Signer, bots: BotWallet[], step: (label: string) => TxStep): Promise<{ ready: Promise<void> }> {
+async function fund(player: Signer, bots: BotWallet[], size: number, step: (label: string) => TxStep): Promise<{ ready: Promise<void> }> {
   const fee = await maxFee();
-  const want = bots.map((_, i) => { const w = (i ? BOT_GAS : HOST_GAS) * fee; return w > MIN_FUND ? w : MIN_FUND; });
+  const least = bots.map((_, i) => { const w = gameGas(size, i === 0) * fee; return w > MIN_FUND ? w : MIN_FUND; });
+  const want = least.map((w) => (w * 3n) / 2n); // some spare, so the next game may need no top-up
   const have = await Promise.all(bots.map((b) => withRetry(() => readProvider.getBalance(b.address))));
-  const need = have.map((h, i) => (h < want[i] / 2n ? want[i] - h : 0n));
+  const need = have.map((h, i) => (h < least[i] ? want[i] - h : 0n));
   const others = need.slice(1).reduce((a, b) => a + b, 0n);
   if (need[0] + others === 0n) return { ready: Promise.resolve() };
   const missing = want[0] + others - have[0];
@@ -95,7 +98,7 @@ async function fund(player: Signer, bots: BotWallet[], step: (label: string) => 
   return { ready: share() };
 }
 
-/** Test USDT and an allowance for each bot, sent together so both land in one block. They last for many games. */
+/** Test cUSDT for each bot and permission for the game to take its stake, sent together so both land in one block. They last for many games. */
 const preparing = new Map<string, Promise<void>>();
 function prepare(b: BotWallet, stake: bigint) {
   const running = preparing.get(b.address); // one run at a time per bot, or their nonces would clash
@@ -105,16 +108,12 @@ function prepare(b: BotWallet, stake: bigint) {
   return p;
 }
 async function prepareNow(b: BotWallet, stake: bigint) {
-  const t = new Contract(MAIN_ADDR.token, ERC20, b);
-  const [bal, cur, start] = await Promise.all([t.balanceOf(b.address) as Promise<bigint>, t.allowance(b.address, PARTY_ADDR) as Promise<bigint>, b.getNonce()]);
+  const t = new Contract(CUSDT_ADDR, CTOKEN, b);
+  const [bal, allowed, start] = await Promise.all([withRetry(() => cusdtBalance(b)), t.isOperator(b.address, PARTY_ADDR) as Promise<boolean>, b.getNonce()]);
   let nonce = start;
   const sent: { wait: () => Promise<unknown> }[] = [];
-  const send = async (fn: string, ...args: unknown[]) => { sent.push(await t.getFunction(fn)(...args, { nonce: nonce++, gasLimit: TOKEN_GAS })); };
-  if (bal < stake) await send("mint", b.address, 1000_000000n);
-  if (cur < stake) {
-    if (cur > 0n) await send("approve", PARTY_ADDR, 0n); // USDT-style tokens need a reset first
-    await send("approve", PARTY_ADDR, 1000_000000n);
-  }
+  if (bal < stake) sent.push(await new Contract(FAUCET_ADDR, ["function claim(address)"], b).claim(b.address, { nonce: nonce++, gasLimit: CLAIM_GAS }));
+  if (!allowed) sent.push(await t.setOperator(PARTY_ADDR, Math.floor(Date.now() / 1000) + 365 * 86400, { nonce: nonce++, gasLimit: OPERATOR_GAS }));
   await Promise.all(sent.map((x) => x.wait()));
 }
 
@@ -134,7 +133,7 @@ async function unusedRoom(stake: bigint, size: number) {
  */
 export async function startBotGame(player: Signer, stake: bigint, size: number, step: (label: string) => TxStep): Promise<bigint> {
   const bots = await loadBots(size - 1);
-  const { ready } = await fund(player, bots, step);
+  const { ready } = await fund(player, bots, size, step);
   const openRoom = async () => {
     const old = await unusedRoom(stake, size);
     if (old) return old;
@@ -143,21 +142,21 @@ export async function startBotGame(player: Signer, stake: bigint, size: number, 
     bots.slice(1).forEach((b) => void prepare(b, stake).catch(() => {})); // retried when they join
     await prepare(bots[0], stake);
     const id = await createParty(bots[0], stake, size);
-    await joinAsBot(bots[0], id);
+    await joinAsBot(bots[0], id, size);
     saveRoom(id, size - 1);
     return id;
   };
   // The bots set up the room while the player reads the approval popup.
   const room = openRoom();
   room.catch(() => {}); // reported below, after the approval
-  await partyAllowance(player, stake, step("Approve your stake"));
+  await prepareStake(player, stake, step);
   step("The host bot is opening the room")("pending");
   const id = await room;
   await pJoin(player, id, step("Take your seat"));
   return id;
 }
 
-const joinAsBot = async (b: BotWallet, id: bigint) => (await new Contract(PARTY_ADDR, PartyAbi, b).joinRoom(id, { gasLimit: JOIN_GAS })).wait();
+const joinAsBot = async (b: BotWallet, id: bigint, size: number) => (await new Contract(PARTY_ADDR, PartyAbi, b).joinRoom(id, { gasLimit: joinGas(size) })).wait();
 
 const sleep = (ms: number, signal: AbortSignal) => new Promise<void>((r) => { const t = setTimeout(r, ms); signal.addEventListener("abort", () => { clearTimeout(t); r(); }, { once: true }); });
 
@@ -183,7 +182,7 @@ export async function runBots(id: bigint, signal: AbortSignal, say: (status: str
       const waiting = bots.filter((b) => seatOf(b) < 0 && !done.has(`join-${b.address}`)).slice(0, r.maxPlayers - r.joined);
       if (!waiting.length) return;
       say(`${waiting.length} bot${waiting.length > 1 ? "s are" : " is"} taking a seat…`);
-      const res = await Promise.allSettled(waiting.map(async (b) => { await prepare(b, r.stake); await joinAsBot(b, id); done.add(`join-${b.address}`); }));
+      const res = await Promise.allSettled(waiting.map(async (b) => { await prepare(b, r.stake); await joinAsBot(b, id, r.maxPlayers); done.add(`join-${b.address}`); }));
       const bad = res.find((x) => x.status === "rejected");
       if (bad) throw (bad as PromiseRejectedResult).reason;
       return;
