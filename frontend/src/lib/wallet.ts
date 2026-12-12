@@ -5,7 +5,7 @@ import { RPC_URL, SEPOLIA_ID } from "./config";
 type Eth = Eip1193Provider & { on?: (e: string, f: (...a: unknown[]) => void) => void; removeListener?: (e: string, f: (...a: unknown[]) => void) => void };
 declare global { interface Window { ethereum?: Eth } }
 
-export const readProvider = new JsonRpcProvider(RPC_URL, SEPOLIA_ID, { staticNetwork: true });
+export const readProvider = new JsonRpcProvider(RPC_URL, SEPOLIA_ID, { staticNetwork: true, pollingInterval: 2000 });
 
 export type Wallet = {
   address?: string;

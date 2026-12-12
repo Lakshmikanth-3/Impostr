@@ -54,7 +54,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   const getSigner = useCallback(async () => {
     if (!eth) throw new Error("No wallet found.");
-    return new BrowserProvider(eth).getSigner();
+    const p = new BrowserProvider(eth);
+    p.pollingInterval = 1500; // notice a mined transaction sooner than the 4 s default
+    return p.getSigner();
   }, [eth]);
 
   const value = useMemo<Wallet>(() => ({
