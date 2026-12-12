@@ -225,6 +225,7 @@ export function friendlyError(e: unknown): string {
   const m = err?.shortMessage ?? err?.message ?? String(e);
   if (/insufficient funds/i.test(m)) return "Not enough Sepolia ETH to pay gas. Get some from a Sepolia faucet.";
   if (/transfer amount exceeds balance|ERC20InsufficientBalance/i.test(m)) return `Not enough ${SYM}. Use the faucet in your wallet page.`;
+  if (/missing revert data/i.test(m)) return "The game has already moved past that step. Nothing was sent; this page updates in a moment.";
   if (/timeout|timed out/i.test(m)) return "The privacy service is taking too long. Your card is still safe and sealed. Try again in a moment.";
   if (MODE === "aave" && /reverted|CALL_EXCEPTION/i.test(m))
     return "The transaction was refused. If this was the reveal, Aave may not have enough cash to pay back the stakes right now: nothing is lost, the room waits, and you can press Verify the result again later.";

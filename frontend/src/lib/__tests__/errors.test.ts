@@ -15,6 +15,8 @@ describe("friendlyError", () => {
     expect(friendlyError({ message: "ERC20InsufficientBalance" })).toMatch(/Not enough/);
     expect(friendlyError({ message: "request timed out" })).toMatch(/taking too long/);
   });
+  it("explains a move the game has already moved past", () =>
+    expect(friendlyError({ shortMessage: "missing revert data" })).toMatch(/already moved past/));
   it("shortens long unknown messages", () => {
     const out = friendlyError(new Error("x".repeat(500)));
     expect(out.length).toBeLessThanOrEqual(221);
