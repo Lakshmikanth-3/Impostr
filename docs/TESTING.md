@@ -92,3 +92,16 @@ Contract `ImposterParty` 0xcbB22BB20237f8Cad2839F3Fc0C3076Db33541DA. Run with `n
 Found by reading the live vault between games: `MockYieldVault` kept a rounding remainder after its last share was redeemed, and that remainder kept compounding at the demo rate. In a simulation of one game a day, share rounding started taking part of players' stakes on day 7. No real game had lost a stake when this was found.
 
 The fix: an empty vault returns the remainder to its reserve, shares have six extra decimals, and deposits stop accruing 20 minutes after the latest deposit, which slows how fast an unfinished room uses up the reserve. If the reserve ever runs out, games pay no yield until it is refilled, but stakes are safe. Anyone can also move an unfinished room to its end once its timers pass. `test/MockYieldVault.ts` has four tests, including an abandoned 100-token room followed by 70 games; the first three were run against the old contract and failed. The vault address is immutable in the games, so the fix reaches Sepolia only with a redeploy of the vault and both USDT games. The Aave game uses a different vault.
+
+## Solo games with practice bots (December 13, 2026)
+
+Played in a real Chrome browser against Sepolia, with a throwaway test wallet in place of MetaMask, through the "Play now with bots" button.
+
+| Party room | Players | Result | Time from button to payout | Notes |
+| --- | --- | --- | --- | --- |
+| 6 | 4 | Crew won | about 7 min | First version |
+| 7 | 4 | Imposter won | about 5 min | Page reloaded mid-game; bots resumed |
+| 10 | 4 | Crew won | about 4 min | Bots already funded, encryption warmed up |
+| 11 | 6 | Imposter won | about 7 min | Two votes, two eliminations, page reloaded mid-game, no errors |
+
+The bots ran every proof step, so the player only signed their own moves.

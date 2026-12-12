@@ -58,6 +58,7 @@ frontend/
 | `lib/wallet.ts` + `components/WalletProvider.tsx` | Read-only RPC provider; wallet context and its provider |
 | `lib/game.ts` | Quick game calls, transaction helpers, `friendlyError` |
 | `lib/party.ts` | Party game calls, log paging, quick match |
+| `lib/botBrain.ts`, `lib/bots.ts` | Practice bots: pure clue and vote choices (unit tested), and the loop that plays them on Sepolia |
 | `lib/zama.ts` | Zama SDK setup, user and public decryption, with retries |
 | `lib/hooks.ts` | `useNow`, `useAction`, `useProfiles` |
 | `lib/clues.ts`, `lib/words.ts`, `lib/format.ts` | Pure helpers, unit tested |
