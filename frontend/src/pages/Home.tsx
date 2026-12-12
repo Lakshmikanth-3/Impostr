@@ -1,26 +1,38 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getRoom, openRoomIds, type Room } from "../lib/game";
-import { CSYM, SYM, isDeployed } from "../lib/config";
+import { CSYM, PARTY_AVAILABLE, SYM, isDeployed } from "../lib/config";
+import { PARTY_SYM, openParties, type PRoom } from "../lib/party";
 import { fmt } from "../lib/format";
 
-/** Real open rooms on Sepolia, read from the contract. Shown only when there is at least one. */
+/** Real open rooms on Sepolia (party and quick games), read from the contracts. Shown only when there is at least one. */
 function LiveRooms() {
   const [rooms, setRooms] = useState<Room[]>([]);
+  const [parties, setParties] = useState<PRoom[]>([]);
   useEffect(() => {
     if (!isDeployed()) return;
-    const load = () => openRoomIds(6).then((ids) => Promise.all(ids.map(getRoom))).then(setRooms).catch(() => {});
+    const load = () => {
+      openRoomIds(6).then((ids) => Promise.all(ids.map(getRoom))).then(setRooms).catch(() => {});
+      if (PARTY_AVAILABLE) openParties(6).then(setParties).catch(() => {});
+    };
     load();
     const t = setInterval(load, 15000);
     return () => clearInterval(t);
   }, []);
-  if (!rooms.length) return null;
+  if (!rooms.length && !parties.length) return null;
   return (
     <section style={{ borderTop: "3px solid var(--ink)", background: "var(--butter)" }}>
       <div className="wrap stack" style={{ padding: "32px 24px" }}>
         <h2 className="tag">TABLES OPEN RIGHT NOW</h2>
         <span>Real rooms on Sepolia waiting for players. Jump in.</span>
         <div className="grid" style={{ "--min": "220px" } as React.CSSProperties}>
+          {parties.map((r) => (
+            <Link key={`party-${r.id}`} to={`/party/${r.id}`} className="panel stack" style={{ padding: 16, gap: 4, textDecoration: "none", boxShadow: "4px 4px 0 var(--ink)" }}>
+              <b className="display" style={{ fontSize: 22 }}>PARTY ROOM #{r.id.toString()}</b>
+              <span>{r.joined}/{r.maxPlayers} seated · {fmt(r.stake)} {PARTY_SYM} stake</span>
+              <span className="small">{r.maxPlayers - r.joined} seat{r.maxPlayers - r.joined === 1 ? "" : "s"} left · join →</span>
+            </Link>
+          ))}
           {rooms.map((r) => (
             <Link key={r.id.toString()} to={`/room/${r.id}`} className="panel stack" style={{ padding: 16, gap: 4, textDecoration: "none", boxShadow: "4px 4px 0 var(--ink)" }}>
               <b className="display" style={{ fontSize: 22 }}>ROOM #{r.id.toString()}</b>
