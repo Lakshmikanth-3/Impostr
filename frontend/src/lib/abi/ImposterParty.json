@@ -2,24 +2,14 @@
  {
   "inputs": [
    {
-    "internalType": "contract IERC20",
-    "name": "token_",
-    "type": "address"
-   },
-   {
-    "internalType": "contract IERC4626",
-    "name": "vault_",
-    "type": "address"
-   },
-   {
     "internalType": "contract IERC7984ERC20Wrapper",
     "name": "cToken_",
     "type": "address"
    },
    {
-    "internalType": "address",
-    "name": "treasury_",
-    "type": "address"
+    "internalType": "uint256",
+    "name": "ratePerSecondWad_",
+    "type": "uint256"
    }
   ],
   "stateMutability": "nonpayable",
@@ -43,6 +33,11 @@
  {
   "inputs": [],
   "name": "BadStake",
+  "type": "error"
+ },
+ {
+  "inputs": [],
+  "name": "BadToken",
   "type": "error"
  },
  {
@@ -289,6 +284,25 @@
   "inputs": [
    {
     "indexed": true,
+    "internalType": "address",
+    "name": "from",
+    "type": "address"
+   },
+   {
+    "indexed": false,
+    "internalType": "uint64",
+    "name": "amount",
+    "type": "uint64"
+   }
+  ],
+  "name": "ReserveFunded",
+  "type": "event"
+ },
+ {
+  "anonymous": false,
+  "inputs": [
+   {
+    "indexed": true,
     "internalType": "uint256",
     "name": "roomId",
     "type": "uint256"
@@ -301,9 +315,9 @@
    },
    {
     "indexed": false,
-    "internalType": "uint256",
+    "internalType": "uint64",
     "name": "stake",
-    "type": "uint256"
+    "type": "uint64"
    },
    {
     "indexed": false,
@@ -350,9 +364,9 @@
    },
    {
     "indexed": false,
-    "internalType": "uint256",
+    "internalType": "uint64",
     "name": "yieldPerWinner",
-    "type": "uint256"
+    "type": "uint64"
    }
   ],
   "name": "Settled",
@@ -420,6 +434,19 @@
   ],
   "name": "Voted",
   "type": "event"
+ },
+ {
+  "inputs": [],
+  "name": "ACCRUAL_WINDOW",
+  "outputs": [
+   {
+    "internalType": "uint64",
+    "name": "",
+    "type": "uint64"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
  },
  {
   "inputs": [],
@@ -494,6 +521,19 @@
     "internalType": "uint8",
     "name": "",
     "type": "uint8"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "MAX_STAKE",
+  "outputs": [
+   {
+    "internalType": "uint64",
+    "name": "",
+    "type": "uint64"
    }
   ],
   "stateMutability": "view",
@@ -593,9 +633,9 @@
  {
   "inputs": [
    {
-    "internalType": "uint256",
+    "internalType": "uint64",
     "name": "stake",
-    "type": "uint256"
+    "type": "uint64"
    },
    {
     "internalType": "uint8",
@@ -698,6 +738,19 @@
    }
   ],
   "name": "finalizeTally",
+  "outputs": [],
+  "stateMutability": "nonpayable",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint64",
+    "name": "amount",
+    "type": "uint64"
+   }
+  ],
+  "name": "fundReserve",
   "outputs": [],
   "stateMutability": "nonpayable",
   "type": "function"
@@ -858,14 +911,9 @@
       "type": "uint64"
      },
      {
-      "internalType": "uint256",
+      "internalType": "uint64",
       "name": "stake",
-      "type": "uint256"
-     },
-     {
-      "internalType": "uint256",
-      "name": "shares",
-      "type": "uint256"
+      "type": "uint64"
      },
      {
       "internalType": "address[10]",
@@ -931,6 +979,19 @@
  {
   "inputs": [],
   "name": "nextRoomId",
+  "outputs": [
+   {
+    "internalType": "uint256",
+    "name": "",
+    "type": "uint256"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "ratePerSecondWad",
   "outputs": [
    {
     "internalType": "uint256",
@@ -1061,45 +1122,6 @@
   "type": "function"
  },
  {
-  "inputs": [],
-  "name": "token",
-  "outputs": [
-   {
-    "internalType": "contract IERC20",
-    "name": "",
-    "type": "address"
-   }
-  ],
-  "stateMutability": "view",
-  "type": "function"
- },
- {
-  "inputs": [],
-  "name": "treasury",
-  "outputs": [
-   {
-    "internalType": "address",
-    "name": "",
-    "type": "address"
-   }
-  ],
-  "stateMutability": "view",
-  "type": "function"
- },
- {
-  "inputs": [],
-  "name": "vault",
-  "outputs": [
-   {
-    "internalType": "contract IERC4626",
-    "name": "",
-    "type": "address"
-   }
-  ],
-  "stateMutability": "view",
-  "type": "function"
- },
- {
   "inputs": [
    {
     "internalType": "uint256",
@@ -1139,6 +1161,38 @@
    }
   ],
   "stateMutability": "pure",
+  "type": "function"
+ },
+ {
+  "inputs": [],
+  "name": "yieldReserve",
+  "outputs": [
+   {
+    "internalType": "uint64",
+    "name": "",
+    "type": "uint64"
+   }
+  ],
+  "stateMutability": "view",
+  "type": "function"
+ },
+ {
+  "inputs": [
+   {
+    "internalType": "uint256",
+    "name": "roomId",
+    "type": "uint256"
+   }
+  ],
+  "name": "yieldSoFar",
+  "outputs": [
+   {
+    "internalType": "uint64",
+    "name": "",
+    "type": "uint64"
+   }
+  ],
+  "stateMutability": "view",
   "type": "function"
  }
 ]
