@@ -1,6 +1,6 @@
 <img src="frontend/public/logo.svg" alt="Impostr Yield logo: a face-down card with a question mark" width="120" />
 
-# Imposter Yield
+# Impostr Yield
 
 [![CI](https://github.com/Lakshmikanth-3/Impostr/actions/workflows/ci.yml/badge.svg)](https://github.com/Lakshmikanth-3/Impostr/actions/workflows/ci.yml) ![contract tests](https://img.shields.io/badge/contract%20tests-49%20passing-brightgreen) ![frontend tests](https://img.shields.io/badge/frontend%20tests-41%20passing-brightgreen) ![network](https://img.shields.io/badge/network-Sepolia-blue) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
