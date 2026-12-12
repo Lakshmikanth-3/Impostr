@@ -14,8 +14,8 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 ///      remainder goes back to the reserve; left in place it would compound and make later stakes round
 ///      down to fewer shares than they are worth.
 contract MockYieldVault is ERC4626 {
-    /// @notice How long deposits keep earning after the latest deposit. Longer than a normal game.
-    uint256 public constant ACCRUAL_WINDOW = 1 hours;
+    /// @notice How long deposits keep earning after the latest deposit. Enough for a normal round; a slower one just stops earning.
+    uint256 public constant ACCRUAL_WINDOW = 20 minutes;
     /// @notice Yield per second, as a fraction of deposits scaled by 1e18.
     uint256 public immutable ratePerSecondWad;
     /// @notice Assets owed to share holders as of `lastUpdate`.

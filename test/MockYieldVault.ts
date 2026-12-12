@@ -62,4 +62,13 @@ describe("MockYieldVault over many games", function () {
     }
     expect(await vault.totalAssets()).to.be.lt(RESERVE / 10n);
   });
+
+  it("two busy weeks next to an abandoned 100-token room: every game still earns", async function () {
+    await token.mint(await vault.getAddress(), 900_000_000_000n); // 1M reserve, as the deploy script funds it
+    await vault.connect(quitter).deposit(100_000_000n, quitter.address);
+    for (let game = 0; game < 70; game++) {
+      await time.increase(17_000); // about five games a day
+      expect(await playGame(), `game ${game}`).to.be.closeTo(1_000_000n, 10_000n);
+    }
+  });
 });
