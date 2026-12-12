@@ -66,6 +66,7 @@ export function Privacy() {
       <div className="panel stack" style={{ background: "var(--muted)", gap: 8 }}>
         <h2 style={{ fontSize: 28 }}>HONEST LIMITS</h2>
         <span>• Payouts are encrypted {CSYM} transfers, but because the result and stake are public, anyone can work out how one round's yield was split.</span>
+        <span>• Votes stay encrypted, but totals are public. If only one person votes in a round, or everyone picks the same player, the totals show how they voted.</span>
         <span>• Clues are public on purpose. What you say can give you away.</span>
         <span>• This app keeps your decrypted card only in memory while the tab is open. It never saves it to storage, logs or URLs.</span>
         <span>• Player names and characters are stored off-chain in a small database, signed by your wallet. They are public.</span>
