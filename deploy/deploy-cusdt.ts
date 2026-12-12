@@ -10,7 +10,7 @@ import { HardhatRuntimeEnvironment } from "hardhat/types";
 const USDT_MOCK = "0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0";
 const CUSDT_MOCK = "0x4E7B06D78965594eB5EF5414c357ca21E1554491";
 const RATE_PER_SECOND_WAD = 83_333_333_333_333n; // 0.5% of deposits per minute, testnet only
-const VAULT_RESERVE = 100_000n * 10n ** 6n;
+const VAULT_RESERVE = 1_000_000n * 10n ** 6n; // the most USDTMock mints in one call
 
 const func: DeployFunction = async function (hre: HardhatRuntimeEnvironment) {
   if (hre.network.name !== "sepolia") throw new Error("The cUSDT game only deploys to Sepolia.");
