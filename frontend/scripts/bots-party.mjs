@@ -19,8 +19,9 @@ if (!fs.existsSync(store)) { console.log("No bot wallets yet. Run `npm run e2e:p
 const RPC = process.env.SEPOLIA_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
 const provider = new JsonRpcProvider(RPC, 11155111, { staticNetwork: true });
 const G = JSON.parse(fs.readFileSync(new URL("../deployments/sepolia/ImposterParty.json", here), "utf8"));
-const USDT = "0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0";
-const ERC20 = ["function balanceOf(address) view returns (uint256)", "function allowance(address,address) view returns (uint256)", "function approve(address,uint256) returns (bool)", "function mint(address,uint256)"];
+const F = JSON.parse(fs.readFileSync(new URL("../deployments/sepolia/ConfidentialFaucet.json", here), "utf8"));
+const CUSDT = "0x4E7B06D78965594eB5EF5414c357ca21E1554491";
+const CT = ["function confidentialBalanceOf(address) view returns (bytes32)", "function isOperator(address,address) view returns (bool)", "function setOperator(address,uint48)"];
 const bots = JSON.parse(fs.readFileSync(store, "utf8")).slice(0, Math.min(9, Number(countArg ?? 9))).map((k) => new Wallet(k, provider));
 const chain = { ...sepolia, network: RPC };
 const sdk = new Map(bots.map((b) => { const s = new MemoryStorage(); return [b.address, new ZamaSDK(createConfig({ chains: [chain], signer: b, relayers: { [chain.id]: node() }, storage: s, permitStorage: s, telemetry: "off" }))]; }));
@@ -44,9 +45,9 @@ for (;;) {
     if (phase === "Lobby") {
       const b = bots.find((x) => seat(x) < 0);
       if (b && Number(r.joined) < Number(r.maxPlayers)) {
-        const t = new Contract(USDT, ERC20, b);
-        if ((await t.balanceOf(b.address)) < r.stake) await call(t, "mint", b.address, r.stake * 10n);
-        { const cur = await t.allowance(b.address, G.address); if (cur < r.stake) { if (cur > 0n) await call(t, "approve", G.address, 0n); await call(t, "approve", G.address, r.stake); } }
+        const t = new Contract(CUSDT, CT, b);
+        if (/^0x0+$/.test(await t.confidentialBalanceOf(b.address))) await call(new Contract(F.address, F.abi, b), "claim", b.address);
+        if (!(await t.isOperator(b.address, G.address))) await call(t, "setOperator", G.address, Math.floor(Date.now() / 1000) + 30 * 86400);
         await call(g(b), "joinRoom", id);
         say(`${b.address.slice(0, 8)} joined (${Number(r.joined) + 1}/${r.maxPlayers})`);
         continue; // re-read right away

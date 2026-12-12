@@ -22,10 +22,9 @@ const dep = (name) => JSON.parse(fs.readFileSync(new URL(`../deployments/sepolia
 const RPC = process.env.SEPOLIA_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
 const provider = new JsonRpcProvider(RPC, 11155111, { staticNetwork: true });
 const G = dep("ImposterParty");
-const USDT = "0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0";
+const F = dep("ConfidentialFaucet");
 const CUSDT = "0x4E7B06D78965594eB5EF5414c357ca21E1554491";
-const ERC20 = ["function balanceOf(address) view returns (uint256)", "function allowance(address,address) view returns (uint256)", "function approve(address,uint256) returns (bool)", "function mint(address,uint256)"];
-const CT = ["function confidentialBalanceOf(address) view returns (bytes32)"];
+const CT = ["function confidentialBalanceOf(address) view returns (bytes32)", "function isOperator(address,address) view returns (bool)", "function setOperator(address,uint48)"];
 const IMPOSTER_CARD = 255n, NONE = 255;
 const PHASE = ["None", "Lobby", "Clues", "Voting", "Tallying", "RoleReveal", "FinalReveal", "Settled", "Cancelled"];
 
@@ -64,21 +63,19 @@ const TIP = 10_000_000n; // 0.01 gwei
 const fees = async () => { const base = (await provider.getBlock("latest")).baseFeePerGas ?? 1_000_000_000n; return { maxPriorityFeePerGas: TIP, maxFeePerGas: base * 3n + TIP }; };
 const call = async (c, fn, ...args) => c[fn](...args, { gasLimit: ((await c[fn].estimateGas(...args)) * 3n) / 2n, ...(await fees()) });
 const game = (w) => new Contract(G.address, G.abi, w);
-const token = (w) => new Contract(USDT, ERC20, w);
+const cusdt = (w) => new Contract(CUSDT, CT, w);
 const stake = parseUnits("5", 6);
 
 console.log(`Party game with ${N} players. Funder ${funder.address}: ${formatEther(await provider.getBalance(funder.address))} ETH`);
 let id = RESUME;
 if (id === null) {
-  console.log("1. Gas, tokens and approvals");
+  console.log("1. Gas, cUSDT and permissions");
   for (const p of players.slice(1))
     if ((await provider.getBalance(p.address)) < parseEther("0.0002")) await tx(`fund ${p.address.slice(0, 8)}`, funder.sendTransaction({ to: p.address, value: parseEther("0.0004"), ...(await fees()) }));
   for (const [i, p] of players.entries()) {
-    if ((await token(p).balanceOf(p.address)) < stake) await tx(`P${i + 1} mint USDT`, call(token(p), "mint", p.address, parseUnits("100", 6)));
-    const cur = await token(p).allowance(p.address, G.address);
-    if (cur >= stake) continue;
-    if (cur > 0n) await tx(`P${i + 1} reset approval`, call(token(p), "approve", G.address, 0n)); // USDT-style token
-    await tx(`P${i + 1} approve`, call(token(p), "approve", G.address, stake));
+    // An empty balance is a zero handle. Stakes always come back, so a filled one stays filled.
+    if (/^0x0+$/.test(await cusdt(p).confidentialBalanceOf(p.address))) await tx(`P${i + 1} cUSDT faucet`, call(new Contract(F.address, F.abi, p), "claim", p.address));
+    if (!(await cusdt(p).isOperator(p.address, G.address))) await tx(`P${i + 1} allow the game to move cUSDT`, call(cusdt(p), "setOperator", G.address, Math.floor(Date.now() / 1000) + 30 * 86400));
   }
 
   console.log("2. Create a room for", N, "and join");
@@ -102,13 +99,15 @@ const crew = cards.map((_, i) => i).filter((i) => !imps.includes(i));
 console.log(`  imposters at seats ${imps.join(", ")}; the crew's word index is ${cards[crew[0]]}`);
 if (imps.length !== Number(room.numImposters) || new Set(crew.map((i) => cards[i])).size !== 1) throw new Error("bad deal");
 
-let voteNo = Number(room.voteRound);
+let voteNo = Number(room.voteRound), stale = 0;
 for (let guard = 0; guard < 20; guard++) {
   room = await game(funder).getRoom(id);
   const phase = PHASE[Number(room.phase)];
   if (phase === "Clues") {
     const seat = Number(room.clueTurn);
-    await tx(`round ${room.clueRound} clue by P${seat + 1}`, call(game(players[seat]), "submitClue", id, `clue${room.clueRound}${seat}`));
+    // A public RPC node can lag a block behind and report the previous turn: wait and read the room again.
+    try { await tx(`round ${room.clueRound} clue by P${seat + 1}`, call(game(players[seat]), "submitClue", id, `clue${room.clueRound}${seat}`)); }
+    catch (e) { if (++stale > 10) throw e; await new Promise((r) => setTimeout(r, 3000)); }
     guard--; // clues don't count toward the guard
     continue;
   }
@@ -143,7 +142,7 @@ for (let guard = 0; guard < 20; guard++) {
     const ev = done.logs.map((l) => { try { return game(funder).interface.parseLog(l); } catch { return null; } }).find((e) => e?.name === "Settled");
     console.log("  Settled:", Object.entries(ev.args.toObject()).map(([k, v]) => `${k}=${v}`).join(" "));
     console.log("6. Private cUSDT balances (all rounds so far)");
-    const ct = new Contract(CUSDT, CT, provider);
+    const ct = cusdt(provider);
     for (const [i, p] of players.entries()) {
       const h = await ct.confidentialBalanceOf(p.address);
       const out = await retry(`P${i + 1} balance`, () => sdks[i].decryption.decryptValues([{ encryptedValue: h, contractAddress: CUSDT }]));
