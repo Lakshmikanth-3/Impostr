@@ -30,7 +30,7 @@ label{font-weight:700}
 .banner span{background:var(--ink);color:var(--paper);font-family:Anton,sans-serif;font-size:20px;padding:3px 14px;letter-spacing:.03em}
 header.top{border-bottom:3px solid var(--ink);background:var(--paper);position:sticky;top:0;z-index:20}
 header.top .wrap{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding-top:12px;padding-bottom:12px}
-.logo{font-family:Anton,sans-serif;font-size:28px;text-decoration:none}
+.logo{font-family:Anton,sans-serif;font-size:28px;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
 nav.main{display:flex;flex-wrap:wrap;gap:2px}
 nav.main a{text-decoration:none;font-weight:700;font-size:17px;letter-spacing:.05em;padding:7px 13px;border-radius:999px;text-transform:uppercase;min-height:44px;display:inline-flex;align-items:center}
 .menu-btn{display:none}
@@ -68,7 +68,7 @@ header.top .wrap{gap:8px}
 nav.main{display:none;order:3;width:100%;flex-direction:column;overflow:visible}
 nav.main.open{display:flex}
 nav.main a{width:100%}
-.logo{font-size:22px}
+.logo{font-size:22px}.logo img{width:34px;height:34px}
 header.top .btn{padding:6px 14px;font-size:15px}
 header.top .netchip{display:none}
 header.top .wrap{padding-top:8px;padding-bottom:8px}}

@@ -47,7 +47,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="small" role="note" style={{ textAlign: "center", padding: "4px 12px", background: "var(--ink)", color: "var(--paper)" }}>{DISCLAIMER}</div>
       <header className="top">
         <div className="wrap">
-          <Link to="/" className="logo">IMPOSTR YIELD!</Link>
+          <Link to="/" className="logo"><img src="/favicon.svg" alt="" width="44" height="44" />IMPOSTR YIELD!</Link>
           <button className="btn ghost menu-btn" aria-expanded={menu} aria-controls="main-nav" onClick={() => setMenu(!menu)}>{menu ? "Close ✕" : "Menu ☰"}</button>
           <nav id="main-nav" className={"main" + (menu ? " open" : "")} aria-label="Main" onClick={() => setMenu(false)}>
             {NAV.map(([to, label]) => <NavLink key={to} to={to} end={to === "/"}>{label}</NavLink>)}
@@ -58,6 +58,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <main id="main">{children}</main>
       <footer>
         <div className="wrap stack" style={{ padding: "28px 24px", gap: 8 }}>
+          <img src="/logo.svg" alt="" width="58" height="80" />
           <span className="display" style={{ fontSize: 26 }}>IMPOSTR YIELD!</span>
           <span><b>{DISCLAIMER}</b></span>
           <span className="small">Runs on the Sepolia testnet with test tokens only. Built with Fully Homomorphic Encryption on the Zama Protocol. <a href={GITHUB_URL} target="_blank" rel="noreferrer">Source on GitHub</a></span>
