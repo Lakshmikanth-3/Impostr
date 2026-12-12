@@ -1,39 +1,38 @@
 # Submission kit
 
-Deadline: December 14, 2026, 23:59 AOE.
+Deadline: December 14, 2026, 23:59 AOE (December 15, 5:29 PM India time).
 
 ## Checklist
 
 - [x] Contracts deployed to Sepolia and verified on Sourcify
-- [x] API key: confirmed with Zama on 2026-12-09 that the Sepolia gaming track needs none
-- [x] `supabase/schema.sql` run in the Supabase project
-- [x] Frontend hosted: https://impostr-yield.vercel.app
-- [x] Full rounds on Sepolia in all three games (`npm run e2e -- --cusdt` / `--aave`); settlement txs in the README and TESTING.md
-- [ ] Redeploy the fixed yield vault and both USDT games, then update the app and README addresses (see "Yield vault solvency" in TESTING.md). Do this before recording the video
-- [ ] One round in the browser with MetaMask (card reveal and vote)
+- [x] Stakes and payouts both in Zama's official testnet cUSDT (ERC-7984)
+- [x] Live site: https://impostr-yield.vercel.app
+- [x] Full games on Sepolia; transactions in [TESTING.md](TESTING.md)
 - [x] README: live link, contract addresses, solo test guide
-- [ ] README: add the video link once uploaded
-- [x] Disclaimer visible in the app footer and README
+- [x] Disclaimer in the app and the README
 - [x] Project name contains no "Zama"
-- [ ] Submitted once, from one email address (the one used to contact Zama)
-- [ ] 3-minute video with your own voice
-- [ ] X thread posted
+- [ ] One game in the browser with MetaMask
+- [ ] Record your own voice over the demo footage (no AI voice), under 3 minutes
+- [ ] Post the video on X, tagging @zama, with #ZamaDeveloperProgram
+- [ ] Submit the form once, from one email address. It cannot be edited afterwards
 
-## Video script (about 3 minutes)
+## Form text
 
-1. **0:00 Hook (15 s).** "Four players. One imposter. Nobody, not even the contract's deployer, knows who it is."
-2. **0:15 The game (30 s).** Show the landing page and How to Play: secret word, clues, vote, yield.
-3. **0:45 Live round (75 s).** Party game: pick the table size (4-10), "Find me a game" or create a room; the other seats fill (friends, or press "Play now with bots"). Reveal your card (wallet signature, then the word). Give clues. Seal a vote and point out that only "voted" is public. Show a player voted out and only their role revealed, then the next clue round. Mention the imposter and word come from on-chain encrypted randomness (`FHE.randEuint8`).
-4. **2:00 The reveal (30 s).** Press "Verify the result": the contract checks the KMS decryption proof before anything is shown. Play the reveal.
-5. **2:30 Privacy and payouts (20 s).** Wallet page: decrypt your private **cUSDT** payout, Zama's official ERC-7984 confidential USDT from the Sepolia token registry. Flip the Yield source switch to show the real Aave yield (LINK) game. Say plainly that the USDT game's yield is simulated and the Aave one is real testnet interest.
-6. **2:50 Close (10 s).** GitHub link and the disclaimer.
+**Project name:** Impostr Yield
 
-## X thread draft
+**Description:**
 
-1. I built Impostr Yield: a 4-10 player social deduction game where the imposter, the secret word and every vote are encrypted on-chain with FHE. 🧵
-2. When the game starts, the contract draws encrypted random imposters (2 at big tables) and a word. Clue rounds, then votes: the most-voted player is out, and only their role is revealed. Each player can decrypt only their own card.
-3. Votes are encrypted in the browser and counted while still encrypted. Only the final totals are ever opened.
-4. The result comes with a decryption proof that the contract checks before paying anyone. No proof, no result.
-5. Stakes earn yield while you play. Everyone gets their stake back; winners split the yield, paid privately in Zama's official confidential USDT (ERC-7984).
-6. Want real yield? Flip the switch and the stakes are lent to Aave V3 on Sepolia; winners split the interest Aave actually pays.
-7. Play: https://impostr-yield.vercel.app · Code: https://github.com/Lakshmikanth-3/Impostr · [video] · Not audited, endorsed or operated by Zama. Testnet only.
+> Impostr Yield is an onchain imposter party game for 4 to 10 players, live on Sepolia. Everyone stakes test cUSDT and gets a secret word, except the imposters. Players give one-word clues, then vote out the liar. Everyone gets their stake back, and the winning side splits the yield.
+>
+> On a normal blockchain this game cannot work, because anyone could read who the imposter is. Here the imposters, the word, each card and every vote are encrypted with Zama's FHEVM. The contract deals the cards and counts the votes without ever seeing them. Only vote totals and proven roles are opened, and the contract checks the KMS decryption proof first.
+>
+> Money is confidential too: stakes and payouts are encrypted ERC-7984 transfers of Zama's official testnet cUSDT. Judges can play a real game alone, because practice bots fill the empty seats. The main game's yield is simulated. A second game earns real Aave V3 testnet interest.
+
+## X thread
+
+1. I built Impostr Yield: an imposter party game for 4 to 10 players where the imposter, the secret word and every vote are encrypted onchain with @zama FHE. Live on Sepolia. [video] #ZamaDeveloperProgram
+2. The contract draws the imposters and the word with encrypted randomness. You can decrypt only your own card. Nobody else knows who the imposter is: not the players, not the contract, not me.
+3. Votes are encrypted in your browser and counted while encrypted. Only the totals are opened, with a decryption proof the contract checks before anyone is voted out.
+4. Stakes and payouts are encrypted too: both use confidential cUSDT (ERC-7984). Everyone gets their stake back and the winners split the yield.
+5. Play alone in a few minutes: bots fill the other seats in a real Sepolia game. https://impostr-yield.vercel.app Code: https://github.com/Lakshmikanth-3/Impostr
+6. This project is not audited, endorsed or operated by Zama. Use at your own risk. Testnet only; the main game's yield is simulated.
