@@ -2,11 +2,9 @@
 pragma solidity ^0.8.24;
 
 import {FHE, euint8, euint64, ebool, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
-import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
 import {IERC7984ERC20Wrapper} from "@openzeppelin/confidential-contracts/interfaces/IERC7984ERC20Wrapper.sol";
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {IERC4626} from "@openzeppelin/contracts/interfaces/IERC4626.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
@@ -18,8 +16,11 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 ///           The most-voted player is out (a tie removes nobody) and only that player's role is revealed.
 ///         - The game goes on (1 clue round, then a vote) until every imposter is out (crew wins), or the
 ///           imposters equal the crew still in, or the vote rounds run out (imposters win).
-///         Stakes earn yield in an ERC-4626 vault. Everyone gets their stake back; the winning side splits the yield,
-///         paid as encrypted ERC-7984 transfers.
+///         Stakes and payouts are both confidential ERC-7984 transfers: no public token moves during a game.
+///         Everyone gets their stake back; the winning side splits a simulated yield paid from this contract's reserve.
+/// @dev A confidential transfer moves 0 instead of reverting when the sender's balance is too low, and the contract
+///      cannot see that. So it keeps an encrypted "paid" flag per seat and multiplies it into the payout: a seat that
+///      did not pay gets nothing back, and nobody (not even this contract) learns which seat that was.
 contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -33,6 +34,10 @@ contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
     uint64 public constant LOBBY_DURATION = 30 minutes;
     uint64 public constant CLUE_DURATION = 10 minutes;
     uint64 public constant VOTE_DURATION = 5 minutes;
+    /// @notice Bounds how much reserve one game can earn.
+    uint64 public constant MAX_STAKE = 1_000e6;
+    /// @notice A game stops earning after this long, so an abandoned one cannot drain the reserve.
+    uint64 public constant ACCRUAL_WINDOW = 20 minutes;
 
     enum Phase {
         None,
@@ -68,12 +73,13 @@ contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
         uint8 revealedWord;
         uint64 lobbyDeadline;
         uint64 phaseDeadline;
-        uint256 stake;
-        uint256 shares;
+        uint64 dealtAt; // the simulated yield runs from here
+        uint64 stake;
         address[10] players;
         bool[10] eliminated;
         bool[10] hasVoted;
         uint8[10] lastTally;
+        ebool[10] paid; // whether the seat's stake really arrived
         euint8 imp1;
         euint8 imp2;
         euint8 wordIndex;
@@ -107,26 +113,26 @@ contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
         uint8 revealedWord;
         uint64 lobbyDeadline;
         uint64 phaseDeadline;
-        uint256 stake;
-        uint256 shares;
+        uint64 stake;
         address[10] players;
         bool[10] eliminated;
         bool[10] hasVoted;
         uint8[10] lastTally;
     }
 
-    IERC20 public immutable token;
-    IERC4626 public immutable vault;
-    /// @notice ERC-7984 wrapper of `token`. Every payout is an encrypted transfer of it.
+    /// @notice The ERC-7984 token every stake and payout is made in.
     IERC7984ERC20Wrapper public immutable cToken;
-    address public immutable treasury;
+    /// @notice Simulated yield per second, as a fraction of the stakes scaled by 1e18.
+    uint256 public immutable ratePerSecondWad;
+    /// @notice cToken set aside to pay yield. Public, and separate from the stakes.
+    uint64 public yieldReserve;
     uint256 public nextRoomId = 1;
 
     mapping(uint256 => Room) private rooms;
     mapping(uint256 => mapping(address => uint8)) private seatPlusOne;
     mapping(uint256 => string[10][5]) private clueBook;
 
-    event RoomCreated(uint256 indexed roomId, address indexed host, uint256 stake, uint8 maxPlayers);
+    event RoomCreated(uint256 indexed roomId, address indexed host, uint64 stake, uint8 maxPlayers);
     event PlayerJoined(uint256 indexed roomId, uint8 seat, address indexed player);
     event Dealt(uint256 indexed roomId, uint8 players, uint8 imposters);
     event ClueSubmitted(uint256 indexed roomId, uint8 round, uint8 seat, string clue);
@@ -135,8 +141,9 @@ contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
     event VoteResult(uint256 indexed roomId, uint8 voteRound, uint8 eliminated);
     event Eliminated(uint256 indexed roomId, uint8 seat, bool wasImposter);
     event GameOver(uint256 indexed roomId, bool crewWon);
-    event Settled(uint256 indexed roomId, uint8 imposter1, uint8 imposter2, uint8 wordIndex, bool crewWon, uint256 yieldPerWinner);
+    event Settled(uint256 indexed roomId, uint8 imposter1, uint8 imposter2, uint8 wordIndex, bool crewWon, uint64 yieldPerWinner);
     event Cancelled(uint256 indexed roomId);
+    event ReserveFunded(address indexed from, uint64 amount);
 
     error WrongPhase();
     error NotPlayer();
@@ -148,16 +155,24 @@ contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
     error TooEarly();
     error TooLate();
     error BadStake();
+    error BadToken();
     error BadSize();
     error NotEnoughPlayers();
 
-    constructor(IERC20 token_, IERC4626 vault_, IERC7984ERC20Wrapper cToken_, address treasury_) {
-        token = token_;
-        vault = vault_;
+    constructor(IERC7984ERC20Wrapper cToken_, uint256 ratePerSecondWad_) {
+        if (cToken_.rate() != 1) revert BadToken(); // the accounting below assumes 1 cToken unit = 1 token unit
         cToken = cToken_;
-        treasury = treasury_;
-        token_.forceApprove(address(vault_), type(uint256).max);
-        token_.forceApprove(address(cToken_), type(uint256).max);
+        ratePerSecondWad = ratePerSecondWad_;
+    }
+
+    /// @notice Adds to the yield reserve: pulls the underlying token from the caller and wraps it into cToken.
+    function fundReserve(uint64 amount) external nonReentrant {
+        IERC20 token = IERC20(cToken.underlying());
+        yieldReserve += amount;
+        token.safeTransferFrom(msg.sender, address(this), amount);
+        token.forceApprove(address(cToken), amount);
+        cToken.wrap(address(this), amount);
+        emit ReserveFunded(msg.sender, amount);
     }
 
     // ------------------------------------------------------------------ rules
@@ -175,8 +190,8 @@ contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
     // ------------------------------------------------------------------ lobby
 
     /// @notice Opens a room for up to `maxPlayers` (4-10). The caller does not auto-join.
-    function createRoom(uint256 stake, uint8 maxPlayers) external returns (uint256 roomId) {
-        if (stake == 0) revert BadStake();
+    function createRoom(uint64 stake, uint8 maxPlayers) external returns (uint256 roomId) {
+        if (stake == 0 || stake > MAX_STAKE) revert BadStake();
         if (maxPlayers < MIN_PLAYERS || maxPlayers > MAX_PLAYERS) revert BadSize();
         roomId = nextRoomId++;
         Room storage r = rooms[roomId];
@@ -188,7 +203,8 @@ contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
         emit RoomCreated(roomId, msg.sender, stake, maxPlayers);
     }
 
-    /// @notice Pulls the stake into the vault and takes the next seat. A full room starts automatically.
+    /// @notice Takes the next seat and pulls the stake as a confidential transfer. A full room starts automatically.
+    ///         The caller must first make this contract an operator: `cToken.setOperator(game, until)`.
     function joinRoom(uint256 roomId) external nonReentrant {
         Room storage r = rooms[roomId];
         if (r.phase != Phase.Lobby) revert WrongPhase();
@@ -199,8 +215,11 @@ contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
         r.players[seat] = msg.sender;
         seatPlusOne[roomId][msg.sender] = seat + 1;
 
-        token.safeTransferFrom(msg.sender, address(this), r.stake);
-        r.shares += vault.deposit(r.stake, address(this));
+        euint64 amount = FHE.asEuint64(r.stake);
+        FHE.allowTransient(amount, address(cToken));
+        ebool paid = FHE.eq(cToken.confidentialTransferFrom(msg.sender, address(this), amount), amount);
+        FHE.allowThis(paid);
+        r.paid[seat] = paid;
         emit PlayerJoined(roomId, seat, msg.sender);
 
         if (r.joined == r.maxPlayers) _deal(roomId, r);
@@ -225,6 +244,7 @@ contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
         r.numImposters = impostersFor(n);
         r.maxVoteRounds = voteRoundsFor(n);
         r.aliveCount = n;
+        r.dealtAt = uint64(block.timestamp);
         r.lastEliminated = NONE;
         r.revealedImp2 = NONE;
 
@@ -256,7 +276,7 @@ contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
         emit Dealt(roomId, n, r.numImposters);
     }
 
-    /// @notice If fewer than 4 joined by the lobby deadline, refunds everyone (principal plus any yield).
+    /// @notice If fewer than 4 joined by the lobby deadline, refunds every stake that was paid.
     function cancelRoom(uint256 roomId) external nonReentrant {
         Room storage r = rooms[roomId];
         if (r.phase != Phase.Lobby) revert WrongPhase();
@@ -264,12 +284,8 @@ contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
         if (r.joined >= MIN_PLAYERS) revert TooLate(); // enough players: start the game instead
 
         r.phase = Phase.Cancelled;
-        uint256 shares = r.shares;
-        r.shares = 0;
         emit Cancelled(roomId);
-        if (r.joined == 0) return;
-        uint256 assets = vault.redeem(shares, address(this), address(this));
-        _splitEvenly(r, assets);
+        for (uint8 i = 0; i < r.joined; i++) _pay(r, i, r.stake);
     }
 
     // ------------------------------------------------------------------ clues
@@ -470,47 +486,31 @@ contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
         r.revealedImp2 = imp2;
         r.revealedWord = word;
 
-        uint256 shares = r.shares;
-        r.shares = 0;
-        uint256 assets = vault.redeem(shares, address(this), address(this));
-        uint256 principal = r.stake * r.joined;
-        if (assets < principal) {
-            _splitEvenly(r, assets);
-            emit Settled(roomId, imp1, imp2, word, r.crewWon, 0);
-            return;
-        }
-        uint256 winners = r.crewWon ? r.joined - r.numImposters : r.numImposters;
-        uint256 yieldAmt = assets - principal;
-        uint256 perWinner = yieldAmt / winners;
-        uint256 dust = yieldAmt - perWinner * winners;
-        _wrapAll(assets - dust);
+        uint8 winners = r.crewWon ? r.joined - r.numImposters : r.numImposters;
+        uint64 perWinner = yieldSoFar(roomId) / winners;
+        yieldReserve -= perWinner * winners;
         for (uint8 i = 0; i < r.joined; i++) {
             bool imp = i == imp1 || i == imp2;
-            _payConfidential(r.players[i], r.stake + (imp != r.crewWon ? perWinner : 0));
+            _pay(r, i, r.stake + (imp != r.crewWon ? perWinner : 0));
         }
-        if (dust > 0) token.safeTransfer(treasury, dust);
         emit Settled(roomId, imp1, imp2, word, r.crewWon, perWinner);
     }
 
-    function _splitEvenly(Room storage r, uint256 assets) internal {
-        uint8 n = r.joined;
-        uint256 each = assets / n;
-        _wrapAll(each * n);
-        for (uint8 i = 0; i < n; i++) _payConfidential(r.players[i], each);
-        uint256 rem = assets - each * n;
-        if (rem > 0) token.safeTransfer(treasury, rem);
+    /// @notice Simulated yield a dealt game has earned: the stakes at a fixed testnet rate, never more than the reserve.
+    function yieldSoFar(uint256 roomId) public view returns (uint64) {
+        Room storage r = rooms[roomId];
+        if (r.dealtAt == 0) return 0;
+        uint256 time = block.timestamp - r.dealtAt;
+        if (time > ACCRUAL_WINDOW) time = ACCRUAL_WINDOW;
+        uint256 owed = (uint256(r.stake) * r.joined * ratePerSecondWad * time) / 1e18;
+        return owed < yieldReserve ? uint64(owed) : yieldReserve;
     }
 
-    /// @dev Wraps the whole pot in one call, so the public ERC-20 transfer never shows an individual payout.
-    function _wrapAll(uint256 amount) internal {
-        cToken.wrap(address(this), amount);
-    }
-
-    /// @dev Encrypted ERC-7984 transfer; the recipient's balance stays a ciphertext only they can decrypt.
-    function _payConfidential(address to, uint256 amount) internal {
-        euint64 e = FHE.asEuint64(uint64(amount));
+    /// @dev Encrypted ERC-7984 transfer of `amount` if the seat really paid its stake, else of 0.
+    function _pay(Room storage r, uint8 seat, uint64 amount) internal {
+        euint64 e = FHE.select(r.paid[seat], FHE.asEuint64(amount), FHE.asEuint64(0));
         FHE.allowTransient(e, address(cToken));
-        IERC7984(address(cToken)).confidentialTransfer(to, e);
+        cToken.confidentialTransfer(r.players[seat], e);
     }
 
     // ------------------------------------------------------------------ views
@@ -563,7 +563,6 @@ contract ImposterParty is ZamaEthereumConfig, ReentrancyGuard {
         v.lobbyDeadline = r.lobbyDeadline;
         v.phaseDeadline = r.phaseDeadline;
         v.stake = r.stake;
-        v.shares = r.shares;
         v.players = r.players;
         v.eliminated = r.eliminated;
         v.hasVoted = r.hasVoted;

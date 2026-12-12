@@ -3,22 +3,24 @@ import { time } from "@nomicfoundation/hardhat-network-helpers";
 import { FhevmType } from "@fhevm/hardhat-plugin";
 import { expect } from "chai";
 import { ethers, fhevm } from "hardhat";
-import { ConfidentialTestUSD, ImposterParty, MockYieldVault, TestUSD } from "../types";
+import { ConfidentialFaucet, ConfidentialTestUSD, ImposterParty, MockOpenUSDT } from "../types";
 
 const STAKE = 10_000_000n; // 10 tokens
 const RATE = 83_333_333_333_333n; // 0.5% per minute
 const IMPOSTER_CARD = 255n;
 const NONE = 255;
+const START = 1_000_000_000n; // the faucet gives 1,000 tokens
+const RESERVE = 10_000_000_000n;
+const FOREVER = 2n ** 48n - 1n;
 
 enum Phase { None, Lobby, Clues, Voting, Tallying, RoleReveal, FinalReveal, Settled, Cancelled }
 
 describe("ImposterParty (4-10 players, rounds, eliminations)", function () {
   let s: HardhatEthersSigner[];
-  let treasury: HardhatEthersSigner;
   let outsider: HardhatEthersSigner;
   let players: HardhatEthersSigner[];
-  let token: TestUSD;
-  let vault: MockYieldVault;
+  let token: MockOpenUSDT;
+  let faucet: ConfidentialFaucet;
   let cToken: ConfidentialTestUSD;
   let game: ImposterParty;
   let gameAddr: string;
@@ -27,21 +29,22 @@ describe("ImposterParty (4-10 players, rounds, eliminations)", function () {
     s = await ethers.getSigners();
     players = s.slice(1, 11); // 10 seats
     outsider = s[11];
-    treasury = s[12];
   });
 
   beforeEach(async function () {
     if (!fhevm.isMock) this.skip();
-    token = await (await ethers.getContractFactory("TestUSD")).deploy();
-    vault = await (await ethers.getContractFactory("MockYieldVault")).deploy(await token.getAddress(), RATE);
+    token = await (await ethers.getContractFactory("MockOpenUSDT")).deploy();
     cToken = await (await ethers.getContractFactory("ConfidentialTestUSD")).deploy(await token.getAddress());
-    game = await (await ethers.getContractFactory("ImposterParty")).deploy(
-      await token.getAddress(), await vault.getAddress(), await cToken.getAddress(), treasury.address);
+    const cAddr = await cToken.getAddress();
+    faucet = await (await ethers.getContractFactory("ConfidentialFaucet")).deploy(cAddr);
+    game = await (await ethers.getContractFactory("ImposterParty")).deploy(cAddr, RATE);
     gameAddr = await game.getAddress();
-    await token.mint(await vault.getAddress(), 10_000_000_000n); // yield reserve
-    for (const p of [...players, outsider]) {
-      await token.connect(p).faucet();
-      await token.connect(p).approve(gameAddr, ethers.MaxUint256);
+    await token.mint(s[0].address, RESERVE);
+    await token.approve(gameAddr, RESERVE);
+    await game.fundReserve(RESERVE);
+    for (const p of players) {
+      await faucet.claim(p.address);
+      await cToken.connect(p).setOperator(gameAddr, FOREVER);
     }
   });
 
@@ -102,6 +105,9 @@ describe("ImposterParty (4-10 players, rounds, eliminations)", function () {
     if (h === ethers.ZeroHash) return 0n;
     return fhevm.userDecryptEuint(FhevmType.euint64, h, await cToken.getAddress(), p);
   }
+
+  /** What a game changed in a player's balance, counted from the faucet's 1,000. */
+  const net = async (p: HardhatEthersSigner) => (await cBal(p)) - START;
 
   it("rules: imposters and vote rounds by table size", async function () {
     const expected: Record<number, [number, number]> = { 4: [1, 1], 5: [1, 2], 6: [1, 2], 7: [1, 3], 8: [2, 3], 9: [2, 4], 10: [2, 4] };
@@ -168,14 +174,10 @@ describe("ImposterParty (4-10 players, rounds, eliminations)", function () {
     const settled = await game.getRoom(id);
     expect(settled.revealedImp1).to.equal(imp);
     expect(settled.revealedImp2).to.equal(NONE);
-    let total = 0n;
-    for (let i = 0; i < 4; i++) {
-      const b = await cBal(players[i]);
-      total += b;
-      if (i === imp) expect(b).to.equal(STAKE);
-      else expect(b).to.be.greaterThan(STAKE);
-    }
-    expect(total).to.be.greaterThan(STAKE * 4n);
+    const share = await net(players[(imp + 1) % 4]);
+    expect(share).to.be.greaterThan(0n);
+    for (let i = 0; i < 4; i++) expect(await net(players[i])).to.equal(i === imp ? 0n : share);
+    expect(await game.yieldReserve()).to.equal(RESERVE - share * 3n);
   });
 
   it("6 players: a wrong vote removes a crew member, the game goes on, then the crew catches the imposter", async function () {
@@ -202,8 +204,8 @@ describe("ImposterParty (4-10 players, rounds, eliminations)", function () {
     expect(r.crewWon).to.equal(true);
     expect(r.voteRound).to.equal(2);
     await finish(id);
-    expect(await cBal(players[innocent])).to.be.greaterThan(STAKE); // crew members who were voted out still win
-    expect(await cBal(players[imp])).to.equal(STAKE);
+    expect(await net(players[innocent])).to.be.greaterThan(0n); // crew members who were voted out still win
+    expect(await net(players[imp])).to.equal(0n);
   });
 
   it("a tie removes nobody and the next round starts", async function () {
@@ -237,8 +239,8 @@ describe("ImposterParty (4-10 players, rounds, eliminations)", function () {
     await finish(id);
     const settled = await game.getRoom(id);
     expect([Number(settled.revealedImp1), Number(settled.revealedImp2)].sort()).to.deep.equal([...imps].sort());
-    for (const i of imps) expect(await cBal(players[i])).to.be.greaterThan(STAKE);
-    for (const i of crew) expect(await cBal(players[i])).to.equal(STAKE);
+    for (const i of imps) expect(await net(players[i])).to.be.greaterThan(0n);
+    for (const i of crew) expect(await net(players[i])).to.equal(0n);
   });
 
   it("10 players: catching both imposters wins for the crew", async function () {
@@ -253,8 +255,8 @@ describe("ImposterParty (4-10 players, rounds, eliminations)", function () {
     expect(r.crewWon).to.equal(true);
     await finish(id);
     for (let i = 0; i < 10; i++) {
-      if (imps.includes(i)) expect(await cBal(players[i])).to.equal(STAKE);
-      else expect(await cBal(players[i])).to.be.greaterThan(STAKE);
+      if (imps.includes(i)) expect(await net(players[i])).to.equal(0n);
+      else expect(await net(players[i])).to.be.greaterThan(0n);
     }
   });
 
@@ -270,7 +272,7 @@ describe("ImposterParty (4-10 players, rounds, eliminations)", function () {
     const r = await game.getRoom(id);
     expect(r.crewWon).to.equal(false);
     await finish(id);
-    expect(await cBal(players[imp])).to.be.greaterThan(STAKE);
+    expect(await net(players[imp])).to.be.greaterThan(0n);
   });
 
   it("host can start early with at least 4; others only after the lobby deadline; small rooms can be cancelled", async function () {
@@ -285,7 +287,7 @@ describe("ImposterParty (4-10 players, rounds, eliminations)", function () {
     await expect(game.cancelRoom(small)).to.be.revertedWithCustomError(game, "TooEarly");
     await time.increase(31 * 60);
     await game.cancelRoom(small);
-    for (let i = 0; i < 3; i++) expect(await cBal(players[i])).to.be.gte(STAKE);
+    for (let i = 0; i < 3; i++) expect(await cBal(players[i])).to.equal(START - STAKE); // the other room still holds one stake
   });
 
   it("packed tally: out-of-range votes count for nobody and never spill into another seat", async function () {
@@ -315,5 +317,85 @@ describe("ImposterParty (4-10 players, rounds, eliminations)", function () {
     await expect(game.finalizeTally(id, forged, t.decryptionProof)).to.be.reverted;
     await game.finalizeTally(id, t.abiEncodedClearValues, t.decryptionProof);
     expect((await game.getRoom(id)).lastEliminated).to.equal(NONE); // nobody voted
+  });
+
+  describe("confidential stakes", function () {
+    it("moves the stake as cToken only: no public token leaves or reaches anyone during a game", async function () {
+      const id = await game.nextRoomId();
+      await game.createRoom(STAKE, 4);
+      await expect(game.connect(players[0]).joinRoom(id)).to.not.emit(token, "Transfer");
+      expect(await cBal(players[0])).to.equal(START - STAKE);
+      for (let i = 1; i < 4; i++) await game.connect(players[i]).joinRoom(id);
+      await clueUntilVote(id);
+      await voteRound(id, () => 0);
+      await expect(finish(id)).to.not.emit(token, "Transfer");
+    });
+
+    it("needs the player's permission to move cToken", async function () {
+      const id = await game.nextRoomId();
+      await game.createRoom(STAKE, 4);
+      await faucet.claim(outsider.address);
+      await expect(game.connect(outsider).joinRoom(id)).to.be.revertedWithCustomError(cToken, "ERC7984UnauthorizedSpender");
+    });
+
+    it("a player whose balance is too low gets nothing back, and everyone else is paid in full", async function () {
+      await cToken.connect(outsider).setOperator(gameAddr, FOREVER);
+      const id = await game.nextRoomId();
+      await game.createRoom(STAKE, 4);
+      for (let i = 0; i < 3; i++) await game.connect(players[i]).joinRoom(id);
+      await game.connect(outsider).joinRoom(id); // balance 0: the transfer silently moves 0
+      const all = [...players.slice(0, 3), outsider];
+      const imp = await (async () => {
+        for (let i = 0; i < 4; i++) {
+          const h = await game.connect(all[i]).getMyCard(id);
+          if ((await fhevm.userDecryptEuint(FhevmType.euint8, h, gameAddr, all[i])) === IMPOSTER_CARD) return i;
+        }
+        return -1;
+      })();
+      for (let k = 0; k < 8; k++) await game.connect(all[k % 4]).submitClue(id, "x");
+      for (let i = 0; i < 4; i++) {
+        const enc = await fhevm.createEncryptedInput(gameAddr, all[i].address).add8(imp).encrypt();
+        await game.connect(all[i]).vote(id, enc.handles[0], enc.inputProof);
+      }
+      await game.requestTally(id);
+      const t = await fhevm.publicDecrypt([...(await game.tallyHandles(id))]);
+      await game.finalizeTally(id, t.abiEncodedClearValues, t.decryptionProof);
+      const role = await fhevm.publicDecrypt([...(await game.roleHandle(id))]);
+      await game.finalizeRole(id, role.abiEncodedClearValues, role.decryptionProof);
+      await finish(id);
+      expect(await cBal(outsider)).to.equal(0n);
+      for (let i = 0; i < 3; i++) {
+        if (i === imp) expect(await net(all[i])).to.equal(0n);
+        else expect(await net(all[i])).to.be.greaterThan(0n);
+      }
+    });
+
+    it("an unpaid seat gets nothing from a cancelled room either", async function () {
+      await cToken.connect(outsider).setOperator(gameAddr, FOREVER);
+      const id = await room(2, 6);
+      await game.connect(outsider).joinRoom(id);
+      await time.increase(31 * 60);
+      await game.cancelRoom(id);
+      expect(await cBal(outsider)).to.equal(0n);
+      for (let i = 0; i < 2; i++) expect(await cBal(players[i])).to.equal(START);
+    });
+
+    it("yield stops after the accrual window and never exceeds the reserve", async function () {
+      const id = await room(4);
+      await time.increase(60 * 60);
+      const capped = (STAKE * 4n * RATE * 1200n) / 10n ** 18n;
+      expect(await game.yieldSoFar(id)).to.equal(capped);
+      const empty = await (await ethers.getContractFactory("ImposterParty")).deploy(await cToken.getAddress(), RATE);
+      for (let i = 0; i < 4; i++) await cToken.connect(players[i]).setOperator(await empty.getAddress(), FOREVER);
+      await empty.createRoom(STAKE, 4);
+      for (let i = 0; i < 4; i++) await empty.connect(players[i]).joinRoom(1);
+      await time.increase(600);
+      expect(await empty.yieldSoFar(1)).to.equal(0n);
+    });
+
+    it("refuses a stake of 0 or above the limit", async function () {
+      await expect(game.createRoom(0, 4)).to.be.revertedWithCustomError(game, "BadStake");
+      await expect(game.createRoom(1_000_000_001n, 4)).to.be.revertedWithCustomError(game, "BadStake");
+    });
   });
 });
