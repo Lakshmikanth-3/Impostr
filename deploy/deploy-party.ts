@@ -30,11 +30,10 @@ const func: DeployFunction = async function (hre: HardhatRuntimeEnvironment) {
     await (await party.fundReserve(RESERVE, fees)).wait();
     console.log("Funded the yield reserve:", await party.yieldReserve());
   }
-  const file = "frontend/.env.local";
-  const keep = (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "").split(/\r?\n/).filter((l) => l && !/^VITE_(PARTY_|FAUCET_)/.test(l));
-  keep.push(`VITE_PARTY_GAME_ADDRESS=${game.address}`, `VITE_PARTY_DEPLOY_BLOCK=${game.receipt?.blockNumber ?? 0}`, `VITE_FAUCET_ADDRESS=${faucet.address}`);
-  fs.writeFileSync(file, keep.join("\n") + "\n");
-  console.log("Added the party game to frontend/.env.local");
+  const file = "frontend/src/lib/party.deployment.json";
+  const info = { game: game.address, block: game.receipt?.blockNumber ?? 0, faucet: faucet.address };
+  fs.writeFileSync(file, JSON.stringify(info, null, 2) + "\n");
+  console.log(`Wrote ${file}. Commit it so the site uses this deployment.`);
 };
 export default func;
 func.tags = ["PartyGame"];

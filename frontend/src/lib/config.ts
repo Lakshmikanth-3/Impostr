@@ -1,4 +1,7 @@
-// All deployment settings come from Vite env vars (see frontend/.env.example).
+import party from "./party.deployment.json";
+
+// The party game's addresses are public and committed in party.deployment.json, written by `npm run deploy:party`, so
+// the site always uses the contract its code was written for. Everything else comes from Vite env vars (.env.example).
 const env = import.meta.env;
 
 export const SEPOLIA_ID = 11155111;
@@ -19,12 +22,12 @@ const AAVE_ADDR = {
 };
 
 /** The main game (4-10 players): stakes and payouts are both Zama's official testnet cUSDT (ERC-7984). */
-export const PARTY_ADDR = (env.VITE_PARTY_GAME_ADDRESS ?? "") as Addr;
-export const PARTY_DEPLOY_BLOCK = Number(env.VITE_PARTY_DEPLOY_BLOCK ?? 0);
+export const PARTY_ADDR = party.game as Addr;
+export const PARTY_DEPLOY_BLOCK = party.block;
 export const PARTY_AVAILABLE = /^0x[0-9a-fA-F]{40}$/.test(PARTY_ADDR);
 export const CUSDT_ADDR = MAIN_ADDR.cToken;
 /** Mints free cUSDT in one transaction. */
-export const FAUCET_ADDR = (env.VITE_FAUCET_ADDRESS ?? "") as Addr;
+export const FAUCET_ADDR = party.faucet as Addr;
 export const CUSDT = "cUSDT";
 
 /** The quick 4-player game lends its stakes to Aave V3 on Sepolia and pays the real interest. Its stake token is
