@@ -1,8 +1,23 @@
 # Testing
 
+## Current version: cUSDT stakes (December 13, 2026)
+
+The party game now takes stakes as confidential cUSDT transfers. Contract: [ImposterParty](https://sepolia.etherscan.io/address/0x7EC4C3F4B9D9e8944B496d712027C6979E561e48).
+
+| Room | Players | Result | Transactions |
+| --- | --- | --- | --- |
+| 3 | 4 (1 person, 3 practice bots, in Chrome) | Crew won; totals 0-1-3-0; crew 5 + 0.086666 cUSDT each, imposter 5 | [stake](https://sepolia.etherscan.io/tx/0xbe5f5d1cbd4205357d2c400fe5ffb9d8569c6d7a92da1880c2eaf32b07cf74bb), [vote](https://sepolia.etherscan.io/tx/0xf9704aaca86e6c86aa70f1a6d178af2cddbd49701d453675ee7038697fa35cf4), [settlement](https://sepolia.etherscan.io/tx/0xbab06596389456dd300d18ed3038406dd7e10b3d998f768adeb762f0320ab1a2) |
+| 4 | 4 (1 person, 3 practice bots, in Chrome) | Crew won; totals 0-1-0-3; crew 5 + 0.113333 cUSDT each, imposter 5 | [stake](https://sepolia.etherscan.io/tx/0x85e2901478126f8a30db03bb338dce1970e57b3d7de41ef38fa4f45a4a823064), [vote](https://sepolia.etherscan.io/tx/0x702ecb3c75a1248b4ebcd7e64bbf4c014bd1e0272d3fde69a1d934d92bd1c0d6), [settlement](https://sepolia.etherscan.io/tx/0xed0d93a8e29e5490e92872215f43fd0a020b757dbf3599009b84558f383e80b9) |
+
+The browser games used a throwaway test wallet in place of MetaMask. On the block explorer, the stake and all four payouts appear as cUSDT transfers with hidden amounts.
+
+Contract tests for this change (`test/ImposterParty.ts`, "confidential stakes"): no public token moves during a game, a join without permission fails, a player who cannot pay gets nothing while everyone else is paid in full, the same holds for a cancelled room, yield never exceeds the reserve, and bad stake sizes are refused.
+
+The sections below are the history of earlier versions. They mention public USDT stakes, which the main game no longer uses.
+
 ## 1. Contract tests (Hardhat, FHEVM mock)
 
-`npm test`: 49 tests across all the games and vaults. The quick-game tests cover joins, dealing (exactly one imposter, card ACLs, randomness across 50 rooms),
+`npm test`: 55 tests across all the games and vaults. The quick-game tests cover joins, dealing (exactly one imposter, card ACLs, randomness across 50 rooms),
 clue turns and timers, encrypted votes (double, late, out-of-range), the tally rule, crew and imposter
 payouts, ERC-7984 privacy of payouts, tampered reveal proofs, and cancel/refund.
 
