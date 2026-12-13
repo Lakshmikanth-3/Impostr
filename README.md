@@ -67,6 +67,15 @@ The original quick 4-player game (one clue round, one vote) is also on the Play 
 
 The main game's token is the official `cUSDTMock` from [Zama's Sepolia token registry](https://docs.zama.org/protocol/protocol-apps/addresses/testnet/sepolia) (`0x4E7B06D78965594eB5EF5414c357ca21E1554491`). Its verified source is OpenZeppelin's `ERC7984ERC20Wrapper` with an owner denylist and a pause switch.
 
+**Why the explorer says "cUSDTMock".** That is the on-chain symbol of Zama's own Sepolia test cUSDT. You can check that it is the official token:
+
+| Check | Where |
+| --- | --- |
+| Zama's docs list it as "Confidential USDT (Mock)", `cUSDTMock`, at the same address | [Sepolia addresses, Confidential wrappers](https://docs.zama.org/protocol/protocol-apps/addresses/testnet/sepolia) |
+| Zama's on-chain Wrappers Registry registered it | [Registration transaction](https://sepolia.etherscan.io/tx/0xf1960d51fa7d63df8d20490f5a751f2689cba33af3967ea77be5583ce1df67f4) |
+| The registry's `isConfidentialTokenValid(cUSDTMock)` returns `true` | [Wrappers Registry](https://eth-sepolia.blockscout.com/address/0x2f0750Bbb0A246059d80e94c454586a7F27a128e?tab=read_proxy) |
+| Our game's `cToken()` returns that same address | [ImposterParty](https://eth-sepolia.blockscout.com/address/0x7EC4C3F4B9D9e8944B496d712027C6979E561e48?tab=read_contract) |
+
 ### Two games, two yield sources
 
 | | Party game (main, 4-10 players) | Quick game (4 players) |
