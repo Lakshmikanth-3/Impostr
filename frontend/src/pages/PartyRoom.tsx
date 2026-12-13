@@ -264,7 +264,7 @@ export function PartyRoom() {
       {room.phase === "FinalReveal" && (
         <section className="panel stack" style={{ background: room.crewWon ? "var(--mint)" : "var(--pink)", alignItems: "center", textAlign: "center" }}>
           <h2 style={{ fontSize: 36 }}>{room.crewWon ? "THE CREW CAUGHT EVERY IMPOSTER!" : "THE IMPOSTERS SURVIVED!"}</h2>
-          <span>{room.crewWon ? `All ${room.numImposters} imposter${room.numImposters > 1 ? "s were" : " was"} voted out.` : `After ${room.voteRound} vote round${room.voteRound > 1 ? "s" : ""}, ${room.numImposters - room.impostersCaught} imposter${room.numImposters - room.impostersCaught > 1 ? "s are" : " is"} still in.`} One last step opens who the imposters were and the word, checks the proof, and pays everyone.</span>
+          <span>{room.crewWon ? room.numImposters > 1 ? `All ${room.numImposters} imposters were voted out.` : "The imposter was voted out." : `After ${room.voteRound} vote round${room.voteRound > 1 ? "s" : ""}, ${room.numImposters - room.impostersCaught} imposter${room.numImposters - room.impostersCaught > 1 ? "s are" : " is"} still in.`} One last step opens who the imposters were and the word, checks the proof, and pays everyone.</span>
           {bots.active ? <b><span className="spin" style={{ display: "inline-block", verticalAlign: "middle" }} /> The bots are doing this step for you…</b> : <button className="btn" disabled={act.busy} onClick={() => act.run("Reveal & pay out", async (st) => pFinalizeGame(await sign(), id, st))}>Reveal everything & pay out</button>}
         </section>
       )}
