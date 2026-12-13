@@ -46,6 +46,7 @@ The main way to play is the full party version of the imposter game, `ImposterPa
 
 Live contract: [`ImposterParty` 0x7EC4C3F4B9D9e8944B496d712027C6979E561e48](https://sepolia.etherscan.io/address/0x7EC4C3F4B9D9e8944B496d712027C6979E561e48), verified on Sourcify. Full games on it:
 
+- 10 players, 2 imposters: a crew member was voted out first, then both imposters in the next two votes; crew won ([settlement](https://sepolia.etherscan.io/tx/0xd0caab9fc00d87a746b0857cfb0036f5b6a2d6946a6a64afcc598089977408cf))
 - 4 players, crew won: [encrypted stake](https://sepolia.etherscan.io/tx/0xbe5f5d1cbd4205357d2c400fe5ffb9d8569c6d7a92da1880c2eaf32b07cf74bb), [encrypted vote](https://sepolia.etherscan.io/tx/0xf9704aaca86e6c86aa70f1a6d178af2cddbd49701d453675ee7038697fa35cf4), [settlement with encrypted payouts](https://sepolia.etherscan.io/tx/0xbab06596389456dd300d18ed3038406dd7e10b3d998f768adeb762f0320ab1a2)
 - 4 players, crew won (the game in the demo video): [encrypted stake](https://sepolia.etherscan.io/tx/0x85e2901478126f8a30db03bb338dce1970e57b3d7de41ef38fa4f45a4a823064), [encrypted vote](https://sepolia.etherscan.io/tx/0x702ecb3c75a1248b4ebcd7e64bbf4c014bd1e0272d3fde69a1d934d92bd1c0d6), [settlement with encrypted payouts](https://sepolia.etherscan.io/tx/0xed0d93a8e29e5490e92872215f43fd0a020b757dbf3599009b84558f383e80b9)
 
@@ -153,7 +154,7 @@ End-to-end game on real Sepolia: `cd frontend && npm run e2e:party -- <players>`
 | Check | Command | What it covers |
 | --- | --- | --- |
 | Contract tests | `npm test` | 55 tests in FHEVM mock mode: confidential stakes and the encrypted paid flag, every phase, ties, eliminations, both win conditions, 4/7/8/10-player deals, card privacy, packed-tally edge cases, tampered KMS proofs, Aave cash shortage, vault solvency over 20 days of games |
-| Gas report | `npx hardhat test test/PartyGas.ts` | Per-step gas for a 10-player party game (19.8M total, down from 40.5M) |
+| Gas report | `npx hardhat test test/PartyGas.ts` | Per-step gas for a 10-player party game (22.4M in mock mode with confidential stakes; the first version used 40.5M) |
 | Solidity lint | `npm run lint:sol` | solhint recommended rules, custom errors only |
 | Frontend unit tests | `cd frontend && npm test` | 44 vitest tests; bot clues and votes, rules, word list and error names are checked against the Solidity source so the UI can't drift from the contract |
 | Frontend lint + types | `cd frontend && npm run lint && npm run build` | oxlint (0 warnings) and strict TypeScript |

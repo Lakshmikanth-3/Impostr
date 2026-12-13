@@ -6,6 +6,7 @@ The party game now takes stakes as confidential cUSDT transfers. Contract: [Impo
 
 | Room | Players | Result | Transactions |
 | --- | --- | --- | --- |
+| 1 | 10 (`npm run e2e:party -- 10`, resumed after RPC errors) | Crew won in 3 votes: seat 0 out (crew), then seats 1 and 9 (both imposters); winners 5 + 0.624999 cUSDT each | [settlement](https://sepolia.etherscan.io/tx/0xd0caab9fc00d87a746b0857cfb0036f5b6a2d6946a6a64afcc598089977408cf), 10.2M gas |
 | 3 | 4 (1 person, 3 practice bots, in Chrome) | Crew won; totals 0-1-3-0; crew 5 + 0.086666 cUSDT each, imposter 5 | [stake](https://sepolia.etherscan.io/tx/0xbe5f5d1cbd4205357d2c400fe5ffb9d8569c6d7a92da1880c2eaf32b07cf74bb), [vote](https://sepolia.etherscan.io/tx/0xf9704aaca86e6c86aa70f1a6d178af2cddbd49701d453675ee7038697fa35cf4), [settlement](https://sepolia.etherscan.io/tx/0xbab06596389456dd300d18ed3038406dd7e10b3d998f768adeb762f0320ab1a2) |
 | 4 | 4 (1 person, 3 practice bots, in Chrome) | Crew won; totals 0-1-0-3; crew 5 + 0.113333 cUSDT each, imposter 5 | [stake](https://sepolia.etherscan.io/tx/0x85e2901478126f8a30db03bb338dce1970e57b3d7de41ef38fa4f45a4a823064), [vote](https://sepolia.etherscan.io/tx/0x702ecb3c75a1248b4ebcd7e64bbf4c014bd1e0272d3fde69a1d934d92bd1c0d6), [settlement](https://sepolia.etherscan.io/tx/0xed0d93a8e29e5490e92872215f43fd0a020b757dbf3599009b84558f383e80b9) |
 
