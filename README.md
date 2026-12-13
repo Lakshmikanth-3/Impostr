@@ -2,26 +2,29 @@
 
 # Impostr Yield
 
-[![CI](https://github.com/Lakshmikanth-3/Impostr/actions/workflows/ci.yml/badge.svg)](https://github.com/Lakshmikanth-3/Impostr/actions/workflows/ci.yml) ![contract tests](https://img.shields.io/badge/contract%20tests-49%20passing-brightgreen) ![frontend tests](https://img.shields.io/badge/frontend%20tests-41%20passing-brightgreen) ![network](https://img.shields.io/badge/network-Sepolia-blue) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
+[![CI](https://github.com/Lakshmikanth-3/Impostr/actions/workflows/ci.yml/badge.svg)](https://github.com/Lakshmikanth-3/Impostr/actions/workflows/ci.yml) ![contract tests](https://img.shields.io/badge/contract%20tests-55%20passing-brightgreen) ![frontend tests](https://img.shields.io/badge/frontend%20tests-44%20passing-brightgreen) ![network](https://img.shields.io/badge/network-Sepolia-blue) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
 Find the imposter. Risk nothing. Win the yield.
 
 > **Disclaimer:** This project is not audited, endorsed or operated by Zama. Use at your own risk.
 
-A 4-player onchain social deduction game on the Zama Protocol (FHEVM). The imposter seat, the secret word, each player's card and every vote are FHE-encrypted. Stakes earn yield in an ERC-4626 vault; everyone gets their principal back and the winning side splits the yield.
+A 4-10 player onchain social deduction game on the Zama Protocol (FHEVM). The imposter seats, the secret word, each player's card, every vote, every stake and every payout are FHE-encrypted. Players stake **cUSDT**, Zama's official testnet confidential USDT (ERC-7984). Everyone gets their stake back and the winning side splits the yield, also in cUSDT. No public USDT is used in the game.
 
 ## What's encrypted
 
 | Value | Type | Who can decrypt | Public when |
 | --- | --- | --- | --- |
-| Imposter seat | `euint8` | Contract only | At reveal |
-| Word index | `euint8` | Contract only | At reveal |
-| Each card | `euint8` | That seat's player | At reveal |
-| Vote totals | `euint8` | Contract only | At reveal (totals only) |
+| Imposter seats | `euint8` | Contract only | One role when that player is voted out; the rest at the end |
+| Word index | `euint8` | Contract only | At the end |
+| Each card | `euint8` | That seat's player | Never as a card (roles and word are shown as above) |
+| Vote totals | packed `euint64` | Contract only | After each vote (totals only) |
 | Individual votes | encrypted input | Nobody | Never (but if only one player votes, or all votes match, the totals show it) |
-| Winnings (ctUSD balance) | ERC-7984 `euint64` | That player | Never |
+| Stake transfers | ERC-7984 `euint64` | That player and the game | Never as a transfer amount; the room's stake size is public |
+| Payouts and cUSDT balance | ERC-7984 `euint64` | That player | Never |
 
-Payouts are sent as ERC-7984 confidential tokens (ctUSD). The game wraps the whole pot in one call and pays each player with an encrypted transfer, so the chain never shows an individual payout. One round's split can still be worked out from the public result, but each player's running ctUSD balance across rounds, and what they do with it afterwards, stays private.
+**Both sides of the money are confidential.** Joining calls `confidentialTransferFrom` on cUSDT and settling sends an encrypted transfer to each player, so the block explorer never shows an amount.
+
+**Honest limits.** A room's stake size is public, because players have to agree on it, so a round's split can be worked out from the public result. What stays private is each player's running cUSDT balance and what they do with it. An ERC-7984 transfer moves zero instead of failing when the sender's balance is too low, so the contract keeps an encrypted "paid" flag for each seat: an unfunded seat can play but is paid nothing, and nobody can decrypt the flag.
 
 ## The party game (4-10 players)
 
@@ -39,36 +42,37 @@ The main way to play is the full party version of the imposter game, `ImposterPa
 2. Two clue rounds go around the table, one public word each.
 3. Everyone still in seals an encrypted vote. Only the totals are opened, with a KMS decryption proof the contract checks. The most-voted player is out (a tie removes nobody), and only **their** role is revealed, again with a proof.
 4. If an imposter is still in: one more clue round, then another vote.
-5. The crew wins when every imposter is out; the imposters win if one is still in when the vote rounds run out. Everyone gets their stake back; the winners split the yield as encrypted **cUSDT** (Zama's official confidential USDT).
+5. The crew wins when every imposter is out; the imposters win if one is still in when the vote rounds run out. Everyone gets their stake back; the winners split the yield. Both are paid in encrypted **cUSDT**.
 
-Full 10-player game on Sepolia: 2 imposters, a crew member voted out first, then both imposters caught in the next two votes ([settlement tx](https://sepolia.etherscan.io/tx/0x2bf73c085d0340002365d4308188e48e84e2132e90db0ce913a0cbdc5db05cc9)). That run used the first version, [0x8F41…D4C3](https://sepolia.etherscan.io/address/0x8F41587343af436FF92113C80529Fe5b062cD4C3).
+Live contract: [`ImposterParty` 0x7EC4C3F4B9D9e8944B496d712027C6979E561e48](https://sepolia.etherscan.io/address/0x7EC4C3F4B9D9e8944B496d712027C6979E561e48), verified on Sourcify. Full games on it:
 
-Live contract: [`ImposterParty` 0xcbB22BB20237f8Cad2839F3Fc0C3076Db33541DA](https://sepolia.etherscan.io/address/0xcbB22BB20237f8Cad2839F3Fc0C3076Db33541DA), verified on Sourcify. It packs every vote total into one encrypted `uint64`, which halves the gas of a 10-player game (40.5M to 19.7M). Full 5-player game on it: [settlement tx](https://sepolia.etherscan.io/tx/0xfb65324f952d60c67854ecb3f499121d0f9c0c3ef11be129e45538662b485815) (crew won; each player decrypted their own cUSDT balance).
+- 4 players, crew won: [encrypted stake](https://sepolia.etherscan.io/tx/0xbe5f5d1cbd4205357d2c400fe5ffb9d8569c6d7a92da1880c2eaf32b07cf74bb), [encrypted vote](https://sepolia.etherscan.io/tx/0xf9704aaca86e6c86aa70f1a6d178af2cddbd49701d453675ee7038697fa35cf4), [settlement with encrypted payouts](https://sepolia.etherscan.io/tx/0xbab06596389456dd300d18ed3038406dd7e10b3d998f768adeb762f0320ab1a2)
+- 4 players, crew won (the game in the demo video): [encrypted stake](https://sepolia.etherscan.io/tx/0x85e2901478126f8a30db03bb338dce1970e57b3d7de41ef38fa4f45a4a823064), [encrypted vote](https://sepolia.etherscan.io/tx/0x702ecb3c75a1248b4ebcd7e64bbf4c014bd1e0272d3fde69a1d934d92bd1c0d6), [settlement with encrypted payouts](https://sepolia.etherscan.io/tx/0xed0d93a8e29e5490e92872215f43fd0a020b757dbf3599009b84558f383e80b9)
 
-The original quick 4-player game (one clue round, one vote) is still on the Play page, with the choice of real Aave yield.
+It packs every vote total into one encrypted `uint64`, which halved the gas of a 10-player game. The yield is **simulated**: a fixed accelerated testnet rate (0.5% of the stakes per minute, for up to 20 minutes after the last join), paid from a reserve in the contract.
+
+The original quick 4-player game (one clue round, one vote) is also on the Play page. It stakes test LINK and earns **real Aave V3 interest**.
 
 ## Contracts
 
-**The main game pays out in Zama's official testnet confidential USDT.** Stakes are the `USDTMock` token from [Zama's Sepolia token registry](https://docs.zama.org/protocol/protocol-apps/addresses/testnet/sepolia), and every payout is an encrypted transfer of the official `cUSDTMock` ERC-7984 wrapper (`0x4E7B06D78965594eB5EF5414c357ca21E1554491`), the same standard the bounty rewards are paid in. We checked its verified source: it is OpenZeppelin's `ERC7984ERC20Wrapper` with an owner denylist and pause switch, so `ImposterGame` works with it unchanged.
+- `ImposterParty` - the main game: rooms, cUSDT stakes, FHE dealing, encrypted voting, KMS-verified results, confidential payouts, yield reserve
+- `ConfidentialFaucet` - gives 1,000 test cUSDT in one transaction
+- `ImposterGame` - the quick 4-player game
+- `Link6` - Aave's Sepolia test LINK in 6-decimal units, each backed by exactly 1e12 wei of LINK; its faucet mints through Aave's public faucet
+- `AaveLinkVault` - ERC-4626 vault over LINK6 that lends stakes to **Aave V3 on Sepolia** as LINK; its assets are its aLINK balance, so the yield is real Aave interest
+- `ConfidentialLink6` - ERC-7984 wrapper of LINK6; payouts in the Aave game are in cLINK
+- `MockYieldVault`, `TestUSD`, `ConfidentialTestUSD` - used by earlier deployments and tests
 
+The main game's token is the official `cUSDTMock` from [Zama's Sepolia token registry](https://docs.zama.org/protocol/protocol-apps/addresses/testnet/sepolia) (`0x4E7B06D78965594eB5EF5414c357ca21E1554491`). Its verified source is OpenZeppelin's `ERC7984ERC20Wrapper` with an owner denylist and a pause switch.
 
-- `ImposterGame` – rooms, FHE dealing, encrypted voting, KMS-verified reveal, settlement
-- `MockYieldVault` – ERC-4626 vault with an **accelerated testnet rate (0.5% per minute, for up to 20 minutes after the last deposit)**
-- `TestUSD` – 6-decimal test token with a public faucet
-- `ConfidentialTestUSD` – ERC-7984 wrapper of TestUSD (OpenZeppelin Confidential Contracts); all payouts are in ctUSD
-- `Link6` – Aave's Sepolia test LINK in 6-decimal units, each backed by exactly 1e12 wei of LINK; its faucet mints through Aave's public faucet
-- `AaveLinkVault` – ERC-4626 vault over LINK6 that lends stakes to **Aave V3 on Sepolia** as LINK; its assets are its aLINK balance, so the yield is real Aave interest
-- `ConfidentialLink6` – ERC-7984 wrapper of LINK6; payouts in the Aave game are in cLINK
+### Two games, two yield sources
 
-### Two yield sources
-
-The app has a **Yield source** switch on the Play and Wallet pages. Each choice is its own `ImposterGame` contract with its own rooms:
-
-| | Fast demo yield (USDT → official cUSDT) | Real Aave yield (LINK) |
+| | Party game (main, 4-10 players) | Quick game (4 players) |
 | --- | --- | --- |
-| Where stakes go | `MockYieldVault`, which pays a fixed accelerated rate from its own reserve | Aave V3 Pool, through `AaveLinkVault` |
-| Yield | Simulated, large enough to see in a short round | Real Aave Sepolia interest; small over minutes, shown with 6 decimals |
-| Test tokens | Public mint of Zama's registry USDTMock | LINK6 faucet, which mints through Aave's public Sepolia faucet |
+| Stake | cUSDT, encrypted transfer | LINK6, public transfer |
+| Payout | cUSDT, encrypted transfer | cLINK, encrypted transfer |
+| Yield | Simulated, from the contract's own reserve; large enough to see in a short game | Real Aave Sepolia interest; small over minutes, shown with 6 decimals |
+| Free test tokens | One-click cUSDT faucet | LINK6 faucet, which mints through Aave's public faucet |
 
 **Why LINK and not USDC:** Aave's Sepolia USDC, USDT and DAI are all over their supply caps (USDC: about 4.98 billion supplied against a 2 billion cap), so Aave refuses new deposits of them. LINK has no cap. `ImposterGame` pays in encrypted 64-bit 6-decimal amounts, so 18-decimal LINK goes through `Link6`.
 
@@ -81,50 +85,39 @@ If Aave does not have enough cash to pay back the stakes at the reveal, the reve
 
 ### Play alone, no setup (for judges)
 
-Open [Play](https://impostr-yield.vercel.app/play), connect a Sepolia wallet with about 0.002 test ETH, get test USDT from the Wallet page, and press **Play now with bots**. Bots take every other seat in a real party game on Sepolia: each one decrypts its own card, gives clues about its word, casts an encrypted vote, and runs the KMS-proof steps, so you only sign your own moves.
+Open [Play](https://impostr-yield.vercel.app/#/play), connect a Sepolia wallet with a little test ETH (it pays gas for you and the bots; your wallet shows the exact amount), and press **Play now with bots**. If you have no cUSDT yet, the app gets you 1,000 free test cUSDT first. Bots take every other seat in a real party game on Sepolia: each one decrypts its own card, gives clues about its word, casts an encrypted vote, and runs the KMS-proof steps, so you only sign your own moves.
 
 The bots are throwaway testnet wallets created and kept in your browser (`localStorage`). The first game asks you to send them a little test ETH for gas; later games reuse it, with a small top-up every few games. Your page holds their keys, so bot rooms are practice, not a game between strangers. How bots decide: [`botBrain.ts`](frontend/src/lib/botBrain.ts). How they play: [`bots.ts`](frontend/src/lib/bots.ts).
 
 ### Test a full round from the command line
 
-A round needs 4 players. If you don't have 3 friends at hand, fill the other seats with bot wallets that play through real Sepolia transactions, real encryption and real encrypted votes:
+A game needs 4 players. If you don't have 3 friends at hand, fill the other seats with bot wallets that play through real Sepolia transactions, real encryption and real encrypted votes:
 
-1. In the app, connect MetaMask on Sepolia, open **My wallet** and press **Get 1,000 test USDT**. You need a little Sepolia ETH for gas, for example from [Google's Sepolia faucet](https://cloud.google.com/application/web3/faucet/ethereum/sepolia).
+1. In the app, connect MetaMask on Sepolia, open **Wallet** and press **Get 1,000 test cUSDT**. You need a little Sepolia ETH for gas, for example from [Google's Sepolia faucet](https://cloud.google.com/application/web3/faucet/ethereum/sepolia).
 2. Under **Play with friends**, create a room and note its number from the room page.
 3. On your computer (Node 20+):
    ```bash
    git clone https://github.com/Lakshmikanth-3/Impostr && cd Impostr && npm install
-   npx hardhat vars set PRIVATE_KEY   # a testnet-only wallet with about 0.05 Sepolia ETH; it funds the 3 bots
+   npx hardhat vars set PRIVATE_KEY   # a testnet-only wallet with about 0.05 Sepolia ETH; it funds the bots
    cd frontend && npm install
-   npm run e2e -- --cusdt             # once: creates the 3 bot wallets, funds them and checks a full round
-   npm run bots -- <room number>      # the bots join your room and play
-   # Party rooms: npm run e2e:party -- 4 once, then npm run bots:party -- <room number> [bots]
+   npm run e2e:party -- 4                     # once: creates the bot wallets, funds them and plays a full game
+   npm run bots:party -- <room number> [bots] # the bots join your room and play
    ```
-4. Back in the browser, give your clue, vote, and press **Verify the result**. The bots give clues on their turn, seal random encrypted votes, and finish the reveal if you don't.
+4. Back in the browser, give your clue, vote, and press **Verify the result**. The bots give clues on their turn, seal random encrypted votes, and finish the proof steps if you don't.
 
-Add `--aave` to both commands to play the Aave LINK game (switch the app's **Yield source** too). The bots only ever see their own cards.
+For the quick Aave LINK game, use `npm run e2e -- --aave` and `npm run bots -- <room number> --aave`. The bots only ever see their own cards.
 
 ![Four players around the table](docs/assets/table-render.jpg)
 
 ## Sepolia deployment
 
-| Contract | Address |
-| --- | --- |
-| ImposterGame | [0x7e2b974e002ce79A19981fff3b26Ee2Ac7131Cc0](https://sepolia.etherscan.io/address/0x7e2b974e002ce79A19981fff3b26Ee2Ac7131Cc0) |
-| TestUSD (tUSD) | [0xF91b1443A2826e70C18ed87Cf6A2601c089c52B9](https://sepolia.etherscan.io/address/0xF91b1443A2826e70C18ed87Cf6A2601c089c52B9) |
-| MockYieldVault | [0xAd06B5Ca0fB845b18C56Dba48094B4D2130A0f73](https://sepolia.etherscan.io/address/0xAd06B5Ca0fB845b18C56Dba48094B4D2130A0f73) |
-| ConfidentialTestUSD (ctUSD, ERC-7984) | [0x568b68F518a0D6E643b756F73B2f8F155e157adc](https://sepolia.etherscan.io/address/0x568b68F518a0D6E643b756F73B2f8F155e157adc) |
-
-Main game, official cUSDT (deployed at block 12301179):
+Main game, cUSDT stakes and payouts (deployed at block 12324495):
 
 | Contract | Address |
 | --- | --- |
-| ImposterGame (cUSDT) | [0x61a8E61BD22c513036f9883244B66d8211E1f03f](https://sepolia.etherscan.io/address/0x61a8E61BD22c513036f9883244B66d8211E1f03f) |
-| MockYieldVault (USDT) | [0x99AA81613f845b1aAd8B04f91a8bd1a6b342Aa22](https://sepolia.etherscan.io/address/0x99AA81613f845b1aAd8B04f91a8bd1a6b342Aa22) |
-| USDTMock (Zama registry, stake) | [0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0](https://sepolia.etherscan.io/address/0xa7dA08FafDC9097Cc0E7D4f113A61e31d7e8e9b0) |
-| cUSDTMock (Zama registry, ERC-7984 payouts) | [0x4E7B06D78965594eB5EF5414c357ca21E1554491](https://sepolia.etherscan.io/address/0x4E7B06D78965594eB5EF5414c357ca21E1554491) |
-
-Full round on it: [settlement tx](https://sepolia.etherscan.io/tx/0x9cef7c398209450fa3d54b85508a06af6bcb242ec4d0b29b73377205b0708108) (crew won, each crew member 5.180344 cUSDT, imposter 5.0, decrypted by each player).
+| ImposterParty | [0x7EC4C3F4B9D9e8944B496d712027C6979E561e48](https://sepolia.etherscan.io/address/0x7EC4C3F4B9D9e8944B496d712027C6979E561e48) |
+| ConfidentialFaucet | [0x6bE1753de0CDe8eF59B7D70304Ffd6eea11e3e8E](https://sepolia.etherscan.io/address/0x6bE1753de0CDe8eF59B7D70304Ffd6eea11e3e8E) |
+| cUSDTMock (Zama registry, ERC-7984) | [0x4E7B06D78965594eB5EF5414c357ca21E1554491](https://sepolia.etherscan.io/address/0x4E7B06D78965594eB5EF5414c357ca21E1554491) |
 
 Real-yield game (Aave V3, deployed at block 12300727):
 
@@ -136,24 +129,33 @@ Real-yield game (Aave V3, deployed at block 12300727):
 | ConfidentialLink6 (cLINK, ERC-7984) | [0xFe32C58DB89DF6C8A8D097220F8808418649d05A](https://sepolia.etherscan.io/address/0xFe32C58DB89DF6C8A8D097220F8808418649d05A) |
 | Aave V3 Pool | [0x6Ae43d3271ff6888e7Fc43Fd7321a503ff738951](https://sepolia.etherscan.io/address/0x6Ae43d3271ff6888e7Fc43Fd7321a503ff738951) |
 
+Earlier deployments. The app no longer opens rooms on them, but the leaderboard still counts the games settled on the second and third:
+
+| Contract | Address |
+| --- | --- |
+| First 4-player game (tUSD/ctUSD) | [0x7e2b974e002ce79A19981fff3b26Ee2Ac7131Cc0](https://sepolia.etherscan.io/address/0x7e2b974e002ce79A19981fff3b26Ee2Ac7131Cc0) |
+| 4-player game, public USDT stakes | [0x61a8E61BD22c513036f9883244B66d8211E1f03f](https://sepolia.etherscan.io/address/0x61a8E61BD22c513036f9883244B66d8211E1f03f) |
+| Party game, public USDT stakes | [0xcbB22BB20237f8Cad2839F3Fc0C3076Db33541DA](https://sepolia.etherscan.io/address/0xcbB22BB20237f8Cad2839F3Fc0C3076Db33541DA) |
+| First party game, before vote packing | [0x8F41587343af436FF92113C80529Fe5b062cD4C3](https://sepolia.etherscan.io/address/0x8F41587343af436FF92113C80529Fe5b062cD4C3) |
+
 An earlier USDC version (`AaveYieldVault`, `ConfidentialAaveUSDC`, `ImposterGameAave` in `deployments/sepolia`) is deployed but unused, because Aave refuses USDC deposits.
 
-The first game (our own tUSD/ctUSD tokens, deployed at block 12296430) is the first table above, kept for reference; the app no longer uses it. All ten of our contracts are source-verified on [Sourcify](https://sourcify.dev/server/v2/contract/11155111/0x7e2b974e002ce79A19981fff3b26Ee2Ac7131Cc0) (`node scripts/verify-sourcify.mjs`).
+Our contracts are source-verified on [Sourcify](https://sourcify.dev/server/v2/contract/11155111/0x7e2b974e002ce79A19981fff3b26Ee2Ac7131Cc0) (`node scripts/verify-sourcify.mjs`).
 
-A full 4-player round has been run on Sepolia with the real relayer and KMS proof: [settlement transaction](https://sepolia.etherscan.io/tx/0x5046be12d65fa874472ceaaeb7d9b6e856471b0ccb792797b21e7b4c1cf602b6) (room 2: encrypted cards, encrypted votes, crew win, private ctUSD payouts).
+A full 4-player round of the first version was run on Sepolia with the real relayer and KMS proof: [settlement transaction](https://sepolia.etherscan.io/tx/0x5046be12d65fa874472ceaaeb7d9b6e856471b0ccb792797b21e7b4c1cf602b6) (room 2: encrypted cards, encrypted votes, crew win, private ctUSD payouts).
 
 Full test report: [docs/TESTING.md](docs/TESTING.md).
 
-End-to-end round on real Sepolia: `cd frontend && npm run e2e` (spends test gas from the `PRIVATE_KEY` wallet; add `-- --check` for a free relayer check, or `-- --aave` to play the round in the Aave LINK game).
+End-to-end game on real Sepolia: `cd frontend && npm run e2e:party -- <players>` (spends test gas from the `PRIVATE_KEY` wallet).
 
 ## Code quality
 
 | Check | Command | What it covers |
 | --- | --- | --- |
-| Contract tests | `npm test` | 49 tests in FHEVM mock mode: every phase, ties, eliminations, both win conditions, 4/7/8/10-player deals, card privacy, packed-tally edge cases, tampered KMS proofs, Aave cash shortage, vault solvency over 20 days of games |
+| Contract tests | `npm test` | 55 tests in FHEVM mock mode: confidential stakes and the encrypted paid flag, every phase, ties, eliminations, both win conditions, 4/7/8/10-player deals, card privacy, packed-tally edge cases, tampered KMS proofs, Aave cash shortage, vault solvency over 20 days of games |
 | Gas report | `npx hardhat test test/PartyGas.ts` | Per-step gas for a 10-player party game (19.8M total, down from 40.5M) |
 | Solidity lint | `npm run lint:sol` | solhint recommended rules, custom errors only |
-| Frontend unit tests | `cd frontend && npm test` | 41 vitest tests; bot clues and votes, rules, word list and error names are checked against the Solidity source so the UI can't drift from the contract |
+| Frontend unit tests | `cd frontend && npm test` | 44 vitest tests; bot clues and votes, rules, word list and error names are checked against the Solidity source so the UI can't drift from the contract |
 | Frontend lint + types | `cd frontend && npm run lint && npm run build` | oxlint (0 warnings) and strict TypeScript |
 | Sepolia end-to-end | `cd frontend && npm run e2e:party` | Real encryption, relayer and KMS proofs with up to 10 wallets |
 
