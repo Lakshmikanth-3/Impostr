@@ -41,7 +41,7 @@ frontend/
 
 ## Design decisions
 
-**Votes are packed.** Each vote adds `1 << (4 * seat)` to one encrypted `uint64`, so ten seats fit in 40 bits. A seat can get at most 10 votes, which fits in 4 bits. One handle is decrypted per round instead of ten. This cut a 10-player game from 40.5M to 19.7M gas (`test/PartyGas.ts`). A vote for a seat that does not exist adds zero, so a bad ciphertext cannot shift another seat's count. A test covers this.
+**Votes are packed.** Each vote adds `1 << (4 * seat)` to one encrypted `uint64`, so ten seats fit in 40 bits. A seat can get at most 10 votes, which fits in 4 bits. One handle is decrypted per round instead of ten. This cut a 10-player game from 40.5M to 19.7M gas in mock mode; confidential stakes brought it to 22.4M (`test/PartyGas.ts`). On Sepolia the real cUSDT token costs more: the 10-player payout used 10.2M gas. A vote for a seat that does not exist adds zero, so a bad ciphertext cannot shift another seat's count. A test covers this.
 
 **Decryption is public but proven.** Any player can push a stage forward. Results are made publicly decryptable, and the `finalize*` functions accept them only with a valid KMS signature (`FHE.checkSignatures`). A test sends tampered totals and expects a revert.
 
