@@ -117,7 +117,8 @@ for (let guard = 0; guard < 20; guard++) {
     const target = voteNo === 1 ? crew.find(alive) : imps.find(alive);
     console.log(`4.${voteNo} Encrypted votes: everyone votes for seat ${target} (${imps.includes(target) ? "an imposter" : "a crew member"})`);
     for (const [i, p] of players.entries()) {
-      if (!alive(i)) continue;
+      // A resumed run skips votes that are already in, and late ones the contract would refuse.
+      if (!alive(i) || room.hasVoted[i] || Date.now() / 1000 > Number(room.phaseDeadline) - 15) continue;
       const enc = await retry(`P${i + 1} encrypt`, () => sdks[i].encrypt({ values: [{ type: "euint8", value: BigInt(i === target ? (target + 1) % N : target) }], contractAddress: G.address, userAddress: p.address }));
       await tx(`P${i + 1} vote`, call(game(p), "vote", id, enc.encryptedValues[0], enc.inputProof));
     }
